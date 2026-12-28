@@ -37,20 +37,23 @@ jobs:
           LOGO_PATH="../logo.png"
           FONT_PATH="/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"
           
-          # स्क्रॉल टेक्स्ट (चलती हुई पट्टी)
-          SCROLL_TEXT="🙏 आप देख रहे हैं SAGAR SANGRAH TV  🔴  24/7 लाइव भक्ति भजन, आरती व मधुर धुन  •  चैनल को Subscribe और Share ज़रूर करें  •  हर हर महादेव  •  जय श्री राम  •  जय बजरंगबली 🙏"
+          # स्क्रॉल टेक्स्ट (लंबा और प्रेरणादायक मैटर - बिना इमोजी के ताकि डिब्बे न दिखें)
+          echo "आप देख रहे हैं SAGAR SANGRAH TV  |  24 घंटे अखंड लाइव भक्ति भजन, आरती, मंत्र व मधुर संगीत  |  सुख, शांति और समृद्धि के लिए रोज़ जुड़ें हमारे साथ  |  हर सुबह की शुरुआत ईश्वर के नाम और मधुर धुन के साथ करें  |  चैनल को Subscribe करें और घंटी का बटन दबाएं  |  अपने परिवार और दोस्तों के साथ यह लाइव भजन ज़रूर Share करें  |  कमेंट में अपना नाम और जय श्री राम लिखकर हाज़िरी लगाएं  |  हर हर महादेव  |  ॐ नमः शिवाय  |  जय श्री राम  |  जय बजरंगबली  |  राधे राधे  |  सत्य ही ईश्वर है, और प्रेम ही सबसे बड़ी पूजा है  |  मन शांत होगा तो जीवन की हर राह आसान हो जाएगी  |  सच्चे मन से किया गया एक भी स्मरण जीवन बदल सकता है  |  बुंदेली, राजस्थानी और पारंपरिक भक्ति धुनों का अनूठा संगम  |  SAGAR SANGRAH TV के साथ जुड़े रहने के लिए आप सभी दर्शकों का हृदय से धन्यवाद  |  " > /tmp/scroll.txt
 
           cd "$DAY"
 
           MP4_COUNT=$(ls -1 *.mp4 2>/dev/null | wc -l)
           MP3_COUNT=$(ls -1 *.mp3 2>/dev/null | wc -l)
 
-          # लोगो को छोटा (130px) करके ऊपर दाईं तरफ़ सेट करने और स्क्रॉल पट्टी का फ़िल्टर
+          # 3D डबल-कलर (मिक्सअप) पट्टी: गहरा मैरून बेस + नीली ऊपरी चमक + सुनहरी (Gold) बॉर्डर लाइन
+          TICKER_STYLE="drawbox=y=ih-50:h=50:color=#4a0000@0.92:t=fill,drawbox=y=ih-50:h=24:color=#001f54@0.65:t=fill,drawbox=y=ih-53:h=3:color=#ffd700@1.0:t=fill,drawbox=y=ih-3:h=3:color=#ffd700@1.0:t=fill,drawtext=fontfile='$FONT_PATH':textfile='/tmp/scroll.txt':fontcolor=#ffffff:shadowcolor=#000000:shadowx=2:shadowy=2:fontsize=24:y=h-37:x='W-mod(t*75,W+tw)'"
+
+          # लोगो को छोटा (130px) करके ऊपर बाईं तरफ़ (overlay=20:20+5*sin(t*2)) हल्का मूवमेंट देने वाला फ़िल्टर
           if [ -f "$LOGO_PATH" ]; then
-            FILTER_COMPLEX="[1:v]scale=130:-1[scaled_logo]; [0:v][scaled_logo]overlay=W-w-20:20[v_logo]; [v_logo]drawbox=y=ih-45:h=45:color=navy@0.85:t=fill, drawtext=fontfile='$FONT_PATH':text='$SCROLL_TEXT':fontcolor=yellow:fontsize=24:y=h-34:x='W-mod(t*75,W+tw)'[v]"
+            FILTER_COMPLEX="[1:v]scale=130:-1[scaled_logo]; [0:v][scaled_logo]overlay=20:20+5*sin(t*2)[v_logo]; [v_logo]${TICKER_STYLE}[v]"
             LOGO_INPUT="-i $LOGO_PATH"
           else
-            FILTER_COMPLEX="drawbox=y=ih-45:h=45:color=navy@0.85:t=fill, drawtext=fontfile='$FONT_PATH':text='$SCROLL_TEXT':fontcolor=yellow:fontsize=24:y=h-34:x='W-mod(t*75,W+tw)'[v]"
+            FILTER_COMPLEX="${TICKER_STYLE}[v]"
             LOGO_INPUT=""
           fi
 
