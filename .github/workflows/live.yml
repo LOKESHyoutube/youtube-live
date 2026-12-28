@@ -45,8 +45,8 @@ jobs:
           MP4_COUNT=$(ls -1 *.mp4 2>/dev/null | wc -l)
           MP3_COUNT=$(ls -1 *.mp3 2>/dev/null | wc -l)
 
-          # केसरिया + गहरा मैरून 3D पट्टी + सुनहरी बॉर्डर + चलती हुई फ़्लैश लाइट (शाइन) इफ़ेक्ट
-          TICKER_STYLE="drawbox=y=ih-54:h=54:color=#5a0000@0.95:t=fill,drawbox=y=ih-54:h=26:color=#d35400@0.75:t=fill,drawbox=y=ih-57:h=3:color=#ffd700@1.0:t=fill,drawbox=y=ih-3:h=3:color=#ffd700@1.0:t=fill,drawbox=x='mod(t*420,iw+300)-150':y=ih-54:w=120:h=54:color=#ffffff@0.35:t=fill,drawtext=fontfile='$FONT_PATH':textfile='/tmp/scroll.txt':fontcolor=#ffffff:shadowcolor=#000000:shadowx=2:shadowy=2:fontsize=25:y=h-40:x='W-mod(t*75,W+tw)'"
+          # सिंपल और हल्की केसरिया + गहरा मैरून 3D पट्टी + सुनहरी बॉर्डर (बिना हैवी फ़्लैश लोड के)
+          TICKER_STYLE="drawbox=y=ih-54:h=54:color=#5a0000@0.95:t=fill,drawbox=y=ih-54:h=26:color=#d35400@0.75:t=fill,drawbox=y=ih-57:h=3:color=#ffd700@1.0:t=fill,drawbox=y=ih-3:h=3:color=#ffd700@1.0:t=fill,drawtext=fontfile='$FONT_PATH':textfile='/tmp/scroll.txt':fontcolor=#ffffff:shadowcolor=#000000:shadowx=2:shadowy=2:fontsize=25:y=h-40:x='W-mod(t*75,W+tw)'"
 
           # लोगो को संतुलित साइज़ (150px) और बिल्कुल शार्प/साफ़ (lanczos + unsharp) करके ऊपर बाईं तरफ़ सेट करने वाला फ़िल्टर
           if [ -f "$LOGO_PATH" ]; then
@@ -65,7 +65,7 @@ jobs:
             done
 
             ffmpeg -re -stream_loop -1 -f concat -safe 0 -i list.txt $LOGO_INPUT -filter_complex "$FILTER_COMPLEX" -map "[v]" -map 0:a \
-              -c:v libx264 -preset veryfast -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
+              -c:v libx264 -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
               -c:a aac -b:a 128k -ar 44100 \
               -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
 
@@ -92,7 +92,7 @@ jobs:
             fi
 
             ffmpeg -re -loop 1 -i "$IMG" $LOGO_INPUT -stream_loop -1 -f concat -safe 0 -i audio.txt -filter_complex "$FILTER_COMPLEX" -map "[v]" $AUDIO_MAP \
-              -c:v libx264 -tune stillimage -preset veryfast -maxrate 2000k -bufsize 4000k -pix_fmt yuv420p -g 60 \
+              -c:v libx264 -tune stillimage -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
               -c:a aac -b:a 128k -ar 44100 \
               -shortest \
               -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
