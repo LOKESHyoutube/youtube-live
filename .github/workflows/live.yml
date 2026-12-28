@@ -3,8 +3,11 @@ name: 24/7 YouTube Live Stream
 on:
   workflow_dispatch:
   schedule:
-    # रोज़ सुबह 5:30 AM IST (00:00 UTC) पर अपने आप शुरू/रिफ़्रेश होगा
-    - cron: '0 0 * * *'
+    # हर 6 घंटे में अपने आप शुरू/रिफ़्रेश होगा (24/7 लाइव के लिए)
+    - cron: '0 0 * * *'   # सुबह 5:30 AM IST
+    - cron: '0 6 * * *'   # दोपहर 11:30 AM IST
+    - cron: '0 12 * * *'  # शाम 5:30 PM IST
+    - cron: '0 18 * * *'  # रात 11:30 PM IST
 
 jobs:
   stream:
