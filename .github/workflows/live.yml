@@ -1,0 +1,79 @@
+name: 24/7 YouTube Live Stream
+
+on:
+  workflow_dispatch:
+  schedule:
+    # रोज़ सुबह 5:30 AM IST (00:00 UTC) पर अपने आप शुरू/रिफ़्रेश होगा
+    - cron: '0 0 * * *'
+
+jobs:
+  stream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350 # GitHub Actions की सीमा (~6 घंटे) के हिसाब से
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Start YouTube Live Stream
+        env:
+          YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
+        run: |
+          # आज का दिन निकालना (भारत के समय के हिसाब से)
+          DAY=$(TZ="Asia/Kolkata" date +"%A")
+          echo "Aaj ka din hai: $DAY"
+
+          if [ ! -d "$DAY" ]; then
+            echo "Folder $DAY nahi mila!"
+            exit 1
+          fi
+
+          cd "$DAY"
+
+          # चेक करें कि .mp4 फ़ाइलें हैं या .mp3 फ़ाइलें
+          MP4_COUNT=$(ls -1 *.mp4 2>/dev/null | wc -l)
+          MP3_COUNT=$(ls -1 *.mp3 2>/dev/null | wc -l)
+
+          if [ "$MP4_COUNT" -gt 0 ]; then
+            echo "MP4 videos mil gaye. Stream shuru ho rahi hai..."
+            # प्लेलिस्ट बनाना
+            > list.txt
+            for f in *.mp4; do
+              echo "file '$f'" >> list.txt
+            done
+            ffmpeg -re -stream_loop -1 -f concat -safe 0 -i list.txt \
+              -c:v libx264 -preset veryfast -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
+              -c:a aac -b:a 128k -ar 44100 \
+              -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
+
+          elif [ "$MP3_COUNT" -gt 0 ]; then
+            echo "MP3 audio mil gaya. Stream shuru ho rahi hai..."
+            if [ -f "bg.jpg" ]; then
+              IMG="bg.jpg"
+            elif [ -f "bg.png" ]; then
+              IMG="bg.png"
+            else
+              echo "Warning: bg.jpg nahi mili, black screen use hogi."
+              ffmpeg -f lavfi -i color=c=black:s=1280x720:d=1 -frames:v 1 bg_temp.jpg
+              IMG="bg_temp.jpg"
+            fi
+
+            # ऑडियो प्लेलिस्ट बनाना
+            > audio.txt
+            for f in *.mp3; do
+              echo "file '$f'" >> audio.txt
+            done
+            ffmpeg -re -loop 1 -i "$IMG" -stream_loop -1 -f concat -safe 0 -i audio.txt \
+              -c:v libx264 -tune stillimage -preset veryfast -maxrate 2000k -bufsize 4000k -pix_fmt yuv420p -g 60 \
+              -c:a aac -b:a 128k -ar 44100 \
+              -shortest \
+              -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
+          else
+            echo "Is folder mein koi .mp4 ya .mp3 file nahi hai!"
+            exit 1
+          fi
