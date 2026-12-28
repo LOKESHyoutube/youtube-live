@@ -15,10 +15,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install FFmpeg
+      - name: Install FFmpeg & Hindi Fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-ui-core fonts-indic
 
       - name: Start YouTube Live Stream
         env:
@@ -33,20 +33,35 @@ jobs:
             exit 1
           fi
 
+          # लोगो और हिंदी फ़ॉन्ट का पाथ
+          LOGO_PATH="../logo.png"
+          FONT_PATH="/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"
+          
+          # स्क्रॉल टेक्स्ट (चलती हुई पट्टी)
+          SCROLL_TEXT="🙏 आप देख रहे हैं SAGAR SANGRAH TV  🔴  24/7 लाइव भक्ति भजन, आरती व मधुर धुन  •  चैनल को Subscribe और Share ज़रूर करें  •  हर हर महादेव  •  जय श्री राम  •  जय बजरंगबली 🙏"
+
           cd "$DAY"
 
-          # चेक करें कि .mp4 फ़ाइलें हैं या .mp3 फ़ाइलें
           MP4_COUNT=$(ls -1 *.mp4 2>/dev/null | wc -l)
           MP3_COUNT=$(ls -1 *.mp3 2>/dev/null | wc -l)
 
+          # लोगो को छोटा (130px) करके ऊपर दाईं तरफ़ सेट करने और स्क्रॉल पट्टी का फ़िल्टर
+          if [ -f "$LOGO_PATH" ]; then
+            FILTER_COMPLEX="[1:v]scale=130:-1[scaled_logo]; [0:v][scaled_logo]overlay=W-w-20:20[v_logo]; [v_logo]drawbox=y=ih-45:h=45:color=navy@0.85:t=fill, drawtext=fontfile='$FONT_PATH':text='$SCROLL_TEXT':fontcolor=yellow:fontsize=24:y=h-34:x='W-mod(t*75,W+tw)'[v]"
+            LOGO_INPUT="-i $LOGO_PATH"
+          else
+            FILTER_COMPLEX="drawbox=y=ih-45:h=45:color=navy@0.85:t=fill, drawtext=fontfile='$FONT_PATH':text='$SCROLL_TEXT':fontcolor=yellow:fontsize=24:y=h-34:x='W-mod(t*75,W+tw)'[v]"
+            LOGO_INPUT=""
+          fi
+
           if [ "$MP4_COUNT" -gt 0 ]; then
             echo "MP4 videos mil gaye. Stream shuru ho rahi hai..."
-            # प्लेलिस्ट बनाना
             > list.txt
             for f in *.mp4; do
               echo "file '$f'" >> list.txt
             done
-            ffmpeg -re -stream_loop -1 -f concat -safe 0 -i list.txt \
+
+            ffmpeg -re -stream_loop -1 -f concat -safe 0 -i list.txt $LOGO_INPUT -filter_complex "$FILTER_COMPLEX" -map "[v]" -map 0:a \
               -c:v libx264 -preset veryfast -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
               -c:a aac -b:a 128k -ar 44100 \
               -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
@@ -58,22 +73,27 @@ jobs:
             elif [ -f "bg.png" ]; then
               IMG="bg.png"
             else
-              echo "Warning: bg.jpg nahi mili, black screen use hogi."
               ffmpeg -f lavfi -i color=c=black:s=1280x720:d=1 -frames:v 1 bg_temp.jpg
               IMG="bg_temp.jpg"
             fi
 
-            # ऑडियो प्लेलिस्ट बनाना
             > audio.txt
             for f in *.mp3; do
               echo "file '$f'" >> audio.txt
             done
-            ffmpeg -re -loop 1 -i "$IMG" -stream_loop -1 -f concat -safe 0 -i audio.txt \
+
+            if [ -f "$LOGO_PATH" ]; then
+              AUDIO_MAP="-map 2:a"
+            else
+              AUDIO_MAP="-map 1:a"
+            fi
+
+            ffmpeg -re -loop 1 -i "$IMG" $LOGO_INPUT -stream_loop -1 -f concat -safe 0 -i audio.txt -filter_complex "$FILTER_COMPLEX" -map "[v]" $AUDIO_MAP \
               -c:v libx264 -tune stillimage -preset veryfast -maxrate 2000k -bufsize 4000k -pix_fmt yuv420p -g 60 \
               -c:a aac -b:a 128k -ar 44100 \
               -shortest \
               -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
           else
-            echo "Is folder mein koi .mp4 ya .mp3 file nahi hai!"
+            echo "Folder khali hai!"
             exit 1
           fi
