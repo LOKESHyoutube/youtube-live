@@ -21,7 +21,7 @@ jobs:
       - name: Install FFmpeg & Hindi Fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-ui-core fonts-indic python3-gi python3-gi-cairo gir1.2-pango-1.0
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-ui-core fonts-indic
 
       - name: Start YouTube Live Stream
         env:
@@ -36,123 +36,70 @@ jobs:
             exit 1
           fi
 
-          # लोगो का पाथ
+          # लोगो और हिंदी फ़ॉन्ट का पाथ
           LOGO_PATH="../logo.png"
-
-          # छोटा, व्यवस्थित और 100% शुद्ध हिंदी मैसेज
-          cat << 'EOF' > /tmp/scroll.txt
-          स्वागत है आप सभी भक्तजनों एवं दर्शकों का हमारे चैनल 'सागर संग्रह' में।  |  यहाँ आपको भगवान शिव, श्रीराम, श्रीकृष्ण, हनुमान जी एवं माता रानी के मधुर भजन, आरती, मंत्र, चालीसा तथा भारतीय संस्कृति, सनातन धर्म और भारत के गौरवशाली इतिहास से जुड़ी ज्ञानवर्धक जानकारियाँ मिलेंगी।  |  यदि आपको यह लाइव प्रसारण पसंद आए, तो कृपया वीडियो को लाइक करें, शेयर करें और चैनल को सब्सक्राइब कर घंटी का बटन ज़रूर दबाएँ।  |  हर हर महादेव!  |  जय श्रीराम!  |  जय हिंद!  |
-          EOF
-
-          # Pango + Cairo से बिल्कुल सही मात्राओं वाला 3D शैडो हिंदी टेक्स्ट PNG बनाना
-          python3 - << 'PYEOF'
-          import gi
-          gi.require_version('Pango', '1.0')
-          gi.require_version('PangoCairo', '1.0')
-          from gi.repository import Pango, PangoCairo
-          import cairo
-
-          with open('/tmp/scroll.txt', 'r', encoding='utf-8') as f:
-              text = f.read().strip()
-
-          dummy_surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)
-          dummy_ctx = cairo.Context(dummy_surface)
-          layout = PangoCairo.create_layout(dummy_ctx)
-          font_desc = Pango.FontDescription("Noto Sans Devanagari Bold 20")
-          layout.set_font_description(font_desc)
-          layout.set_text(text, -1)
-
-          _, logical_rect = layout.get_pixel_extents()
-          width = logical_rect.width + 24
-          height = max(46, logical_rect.height + 8)
-
-          surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
-          ctx = cairo.Context(surface)
-          layout = PangoCairo.create_layout(ctx)
-          layout.set_font_description(font_desc)
-          layout.set_text(text, -1)
-
-          y_pos = max(0, (height - logical_rect.height) // 2)
-
-          # 3D ड्रॉप शैडो
-          ctx.move_to(12 + 2, y_pos + 2)
-          ctx.set_source_rgba(0, 0, 0, 0.90)
-          PangoCairo.show_layout(ctx, layout)
-
-          # चमकदार सफ़ेद हिंदी टेक्स्ट
-          ctx.move_to(12, y_pos)
-          ctx.set_source_rgba(1, 1, 1, 1)
-          PangoCairo.show_layout(ctx, layout)
-
-          surface.write_to_png('/tmp/ticker_text.png')
-          print(f"Ticker PNG ready: {width}x{height}")
-          PYEOF
+          FONT_PATH="/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"
+          
+          # पूरी तरह चेक किया हुआ और शुद्ध हिंदी मैसेज
+          echo "स्वागत है आप सभी भक्तजनों एवं दर्शकों का हमारे अपने चैनल सागर संग्रह में।  |  सागर संग्रह पर आपका हार्दिक अभिनंदन है। हमारा प्रयास है कि भारतीय संस्कृति, सनातन परंपरा, धर्म, अध्यात्म और भारत के गौरवशाली इतिहास से जुड़ी महत्वपूर्ण जानकारियाँ आप सभी तक पहुँचाई जाएँ।  |  यहाँ आपको भगवान शिव के भजन, महादेव की महिमा, शिव मंत्र, महामृत्युंजय मंत्र, शिव तांडव स्तोत्र, श्रीराम भजन, श्रीकृष्ण भजन, राधा-कृष्ण के मधुर भजन, हनुमान चालीसा, सुंदरकांड, दुर्गा माता के भजन, देवी गीत, आरती, चालीसा, स्तुति, मंत्र जाप और धार्मिक संगीत सुनने को मिलेगा।  |  सुबह की भक्तिमय वंदना से लेकर संध्या आरती तक, भक्ति और आध्यात्मिकता के इस सुंदर सफ़र में हमारे साथ जुड़े रहिए।  |  इसके साथ ही सागर संग्रह पर आपको रामायण, महाभारत, श्रीमद्भगवद्गीता, पुराणों की कथाएँ, देवी-देवताओं के रोचक प्रसंग, धार्मिक मान्यताएँ, प्राचीन मंदिरों का इतिहास, तीर्थस्थलों की महिमा और सनातन धर्म से जुड़ी ज्ञानवर्धक जानकारियाँ भी देखने और सुनने को मिलेंगी।  |  भारत का इतिहास हमारी पहचान और हमारा गौरव है। हमारे वीर योद्धाओं, महान राजाओं, महाराजाओं, स्वतंत्रता सेनानियों, क्रांतिकारियों, महापुरुषों, ऐतिहासिक युद्धों, प्राचीन सभ्यताओं, किलों, महलों और ऐतिहासिक स्थलों की गौरवगाथाएँ भी आप तक पहुँचाने का हमारा प्रयास है।  |  आइए, अपने इतिहास को जानें, अपनी संस्कृति को समझें और अपनी आने वाली पीढ़ियों तक भारत की गौरवशाली विरासत पहुँचाएँ।  |  यदि आपको हमारे भजन, आरती, धार्मिक कार्यक्रम, ऐतिहासिक जानकारियाँ और सांस्कृतिक प्रस्तुतियाँ पसंद आती हैं, तो चैनल को सब्सक्राइब ज़रूर करें।  |  इस लाइव प्रसारण को लाइक करें और अपने परिवार, मित्रों एवं परिचितों के साथ साझा करें।  |  घंटी का बटन दबाएँ, ताकि सागर संग्रह पर आने वाले नए वीडियो और लाइव प्रसारण की जानकारी आपको समय पर मिलती रहे।  |  आप सभी दर्शकों का प्यार और सहयोग हमारे लिए अनमोल है। आपके जुड़ने से ही यह परिवार आगे बढ़ता है।  |  आइए, कुछ पल भक्ति के नाम करें, कुछ पल अपने इतिहास के नाम करें और कुछ पल अपनी संस्कृति के नाम करें।  |  हर हर महादेव!  |  जय श्रीराम!  |  जय श्रीकृष्ण!  |  जय माता दी!  |  जय हिंद!  |  सागर संग्रह — भक्ति, अध्यात्म, इतिहास और भारतीय संस्कृति का एक अनमोल संगम।  |  आप सभी का बहुत-बहुत धन्यवाद।  |  " > /tmp/scroll.txt
 
           cd "$DAY"
 
-          # फ़ोल्डर में मौजूद सभी MP3 और MP4 फ़ाइलों को नाम के क्रम (Natural Sort) में निकालना
-          mapfile -t MEDIA_FILES < <(find . -maxdepth 1 -type f \( -iname "*.mp3" -o -iname "*.mp4" \) -printf "%f\n" | sort -V)
+          MP4_COUNT=$(ls -1 *.mp4 2>/dev/null | wc -l)
+          MP3_COUNT=$(ls -1 *.mp3 2>/dev/null | wc -l)
 
-          if [ "${#MEDIA_FILES[@]}" -eq 0 ]; then
-            echo "Folder khali hai! Koi MP3 ya MP4 file nahi mili."
-            exit 1
-          fi
+          # सिंपल और हल्की केसरिया + गहरा मैरून 3D पट्टी + सुनहरी बॉर्डर (बिना हैवी फ़्लैश लोड के)
+          TICKER_STYLE="drawbox=y=ih-54:h=54:color=#5a0000@0.95:t=fill,drawbox=y=ih-54:h=26:color=#d35400@0.75:t=fill,drawbox=y=ih-57:h=3:color=#ffd700@1.0:t=fill,drawbox=y=ih-3:h=3:color=#ffd700@1.0:t=fill,drawtext=fontfile='$FONT_PATH':textfile='/tmp/scroll.txt':fontcolor=#ffffff:shadowcolor=#000000:shadowx=2:shadowy=2:fontsize=25:y=h-40:x='W-mod(t*75,W+tw)'"
 
-          echo "Kul ${#MEDIA_FILES[@]} media files mili (kramwar):"
-          printf ' - %s\n' "${MEDIA_FILES[@]}"
-
-          # MP3 के लिए बैकग्राउंड इमेज तैयार करना
-          if [ -f "bg.jpg" ]; then
-            IMG="bg.jpg"
-          elif [ -f "bg.png" ]; then
-            IMG="bg.png"
-          else
-            ffmpeg -y -f lavfi -i color=c=#080c18:s=1280x720:d=1 -frames:v 1 bg_temp.jpg
-            IMG="bg_temp.jpg"
-          fi
-
-          # साफ़ और बोल्ड 3D तिरंगा पट्टी: ऊपर केसरिया (10px) + सफ़ेद लाइन + बीच में गहरा नेवी ब्लू 3D ग्लास + सफ़ेद लाइन + नीचे हरा (10px)
-          TICKER_BAR="drawbox=y=ih-78:h=4:color=#000000@0.50:t=fill,drawbox=y=ih-74:h=10:color=#ff9933@1.0:t=fill,drawbox=y=ih-74:h=3:color=#ffcc80@0.80:t=fill,drawbox=y=ih-64:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-61:h=48:color=#0a1d4e@0.95:t=fill,drawbox=y=ih-61:h=22:color=#204a9e@0.45:t=fill,drawbox=y=ih-21:h=8:color=#040c24@0.65:t=fill,drawbox=y=ih-13:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-10:h=10:color=#138808@1.0:t=fill,drawbox=y=ih-3:h=3:color=#084703@1.0:t=fill"
-
-          TICKER_INPUT="-loop 1 -i /tmp/ticker_text.png"
-
-          # लोगो + 3D तिरंगा स्क्रॉलिंग फ़िल्टर
+          # लोगो को संतुलित साइज़ (150px) और बिल्कुल शार्प/साफ़ (lanczos + unsharp) करके ऊपर बाईं तरफ़ सेट करने वाला फ़िल्टर
           if [ -f "$LOGO_PATH" ]; then
-            FILTER_COMPLEX="[1:v]scale=150:-1:flags=lanczos,unsharp=3:3:0.8:3:3:0.0[scaled_logo]; [0:v][scaled_logo]overlay=20:20+4*sin(t*2)[v_logo]; [v_logo]${TICKER_BAR}[v_bar]; [v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
+            FILTER_COMPLEX="[1:v]scale=150:-1:flags=lanczos,unsharp=3:3:0.8:3:3:0.0[scaled_logo]; [0:v][scaled_logo]overlay=20:20+4*sin(t*2)[v_logo]; [v_logo]${TICKER_STYLE}[v]"
             LOGO_INPUT="-i $LOGO_PATH"
           else
-            FILTER_COMPLEX="[0:v]${TICKER_BAR}[v_bar]; [v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
+            FILTER_COMPLEX="${TICKER_STYLE}[v]"
             LOGO_INPUT=""
           fi
 
-          # लगातार MP3 (असली म्यूज़िक वेव के साथ) और MP4 को क्रमवार चलाने वाला पाइपलाइन
-          (
-            while true; do
-              for f in "${MEDIA_FILES[@]}"; do
-                ext="${f##*.}"
-                ext_lower="${ext,,}"
-
-                if [ "$ext_lower" = "mp4" ]; then
-                  echo "Playing MP4: $f" >&2
-                  ffmpeg -nostdin -loglevel error -i "$f" \
-                    -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p" \
-                    -c:v libx264 -preset ultrafast -crf 22 -g 60 \
-                    -c:a aac -b:a 128k -ar 44100 -ac 2 \
-                    -f mpegts -
-                elif [ "$ext_lower" = "mp3" ]; then
-                  echo "Playing MP3 (with Real Wave): $f" >&2
-                  ffmpeg -nostdin -loglevel error -loop 1 -i "$IMG" -i "$f" \
-                    -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg]; [1:a]showwaves=s=1280x220:mode=cline:rate=30:scale=sqrt:colors=#ff9933|#ffffff,format=rgba[wave]; [bg][wave]overlay=x=0:y=(H-h)/2-25:shortest=1,format=yuv420p[vout]" \
-                    -map "[vout]" -map 1:a \
-                    -c:v libx264 -preset ultrafast -crf 22 -g 60 \
-                    -c:a aac -b:a 128k -ar 44100 -ac 2 \
-                    -shortest \
-                    -f mpegts -
-                fi
-              done
+          if [ "$MP4_COUNT" -gt 0 ]; then
+            echo "MP4 videos mil gaye. Stream shuru ho rahi hai..."
+            > list.txt
+            for f in *.mp4; do
+              echo "file '$f'" >> list.txt
             done
-          ) | ffmpeg -re -fflags +genpts -f mpegts -i pipe:0 $LOGO_INPUT $TICKER_INPUT \
-            -filter_complex "$FILTER_COMPLEX" -map "[v]" -map 0:a \
-            -c:v libx264 -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
-            -c:a aac -b:a 128k -ar 44100 -ac 2 \
-            -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
+
+            ffmpeg -re -stream_loop -1 -f concat -safe 0 -i list.txt $LOGO_INPUT -filter_complex "$FILTER_COMPLEX" -map "[v]" -map 0:a \
+              -c:v libx264 -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
+              -c:a aac -b:a 128k -ar 44100 \
+              -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
+
+          elif [ "$MP3_COUNT" -gt 0 ]; then
+            echo "MP3 audio mil gaya. Stream shuru ho rahi hai..."
+            if [ -f "bg.jpg" ]; then
+              IMG="bg.jpg"
+            elif [ -f "bg.png" ]; then
+              IMG="bg.png"
+            else
+              ffmpeg -f lavfi -i color=c=black:s=1280x720:d=1 -frames:v 1 bg_temp.jpg
+              IMG="bg_temp.jpg"
+            fi
+
+            > audio.txt
+            for f in *.mp3; do
+              echo "file '$f'" >> audio.txt
+            done
+
+            if [ -f "$LOGO_PATH" ]; then
+              AUDIO_MAP="-map 2:a"
+            else
+              AUDIO_MAP="-map 1:a"
+            fi
+
+            ffmpeg -re -loop 1 -i "$IMG" $LOGO_INPUT -stream_loop -1 -f concat -safe 0 -i audio.txt -filter_complex "$FILTER_COMPLEX" -map "[v]" $AUDIO_MAP \
+              -c:v libx264 -tune stillimage -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
+              -c:a aac -b:a 128k -ar 44100 \
+              -shortest \
+              -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
+          else
+            echo "Folder khali hai!"
+            exit 1
+          fi
