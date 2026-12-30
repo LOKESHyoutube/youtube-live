@@ -116,12 +116,12 @@ jobs:
 
           TICKER_INPUT="-loop 1 -i /tmp/ticker_text.png"
 
-          # लोगो + 3D तिरंगा स्क्रॉलिंग फ़िल्टर
+          # लोगो + 3D तिरंगा स्क्रॉलिंग फ़िल्टर (लगातार टाइमस्टैम्प के साथ)
           if [ -f "$LOGO_PATH" ]; then
-            FILTER_COMPLEX="[1:v]scale=150:-1:flags=lanczos,unsharp=3:3:0.8:3:3:0.0[scaled_logo]; [0:v][scaled_logo]overlay=20:20+4*sin(t*2)[v_logo]; [v_logo]${TICKER_BAR}[v_bar]; [v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
+            FILTER_COMPLEX="[0:v]setpts=N/(30*TB)[v_main]; [0:a]asetpts=N/SR/TB[a_main]; [1:v]scale=150:-1:flags=lanczos,unsharp=3:3:0.8:3:3:0.0,format=rgba[scaled_logo]; [v_main][scaled_logo]overlay=20:20+4*sin(t*2):eof_action=repeat[v_logo]; [v_logo]${TICKER_BAR}[v_bar]; [v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
             LOGO_INPUT="-ignore_loop 0 -i $LOGO_PATH"
           else
-            FILTER_COMPLEX="[0:v]${TICKER_BAR}[v_bar]; [v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
+            FILTER_COMPLEX="[0:v]setpts=N/(30*TB)[v_main]; [0:a]asetpts=N/SR/TB[a_main]; [v_main]${TICKER_BAR}[v_bar]; [v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
             LOGO_INPUT=""
           fi
 
@@ -152,7 +152,7 @@ jobs:
               done
             done
           ) | ffmpeg -re -fflags +genpts -f mpegts -i pipe:0 $LOGO_INPUT $TICKER_INPUT \
-            -filter_complex "$FILTER_COMPLEX" -map "[v]" -map 0:a \
+            -filter_complex "$FILTER_COMPLEX" -map "[v]" -map "[a_main]" \
             -c:v libx264 -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
             -c:a aac -b:a 128k -ar 44100 -ac 2 \
             -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
