@@ -49,7 +49,6 @@ jobs:
             exit 1
           fi
 
-          # Aaj ka din (IST ke hisaab se)
           DAY=$(TZ="Asia/Kolkata" date +"%A")
           echo "Aaj ka din hai: $DAY"
 
@@ -60,12 +59,10 @@ jobs:
 
           LOGO_PATH="$GITHUB_WORKSPACE/Logo.gif"
 
-          # Aapka poora shuddh Hindi message
           cat > /tmp/scroll.txt <<'EOF'
           स्वागत है आप सभी भक्तजनों एवं दर्शकों का हमारे अपने चैनल 'सागर संग्रह' में।  |  सागर संग्रह पर आपका हार्दिक अभिनंदन है। हमारा प्रयास है कि भारतीय संस्कृति, सनातन परंपरा, धर्म, अध्यात्म और भारत के गौरवशाली इतिहास से जुड़ी महत्वपूर्ण जानकारियाँ आप सभी तक पहुँचाई जाएँ।  |  यहाँ आपको भगवान शिव के भजन, महादेव की महिमा, शिव मंत्र, महामृत्युंजय मंत्र, शिव तांडव स्तोत्र, श्रीराम भजन, श्रीकृष्ण भजन, राधा-कृष्ण के मधुर भजन, हनुमान चालीसा, सुंदरकांड, दुर्गा माता के भजन, देवी गीत, आरती, चालीसा, स्तुति, मंत्र जाप और धार्मिक संगीत सुनने को मिलेगा।  |  सुबह की भक्तिमय वंदना से लेकर संध्या आरती तक, भक्ति और आध्यात्मिकता के इस सुंदर सफ़र में हमारे साथ जुड़े रहिए।  |  यदि आपको यह लाइव प्रसारण पसंद आए, तो कृपया वीडियो को लाइक करें, अपने परिवार और मित्रों के साथ शेयर करें और चैनल को सब्सक्राइब कर घंटी का बटन ज़रूर दबाएँ।  |  हर हर महादेव!  |  जय श्रीराम!  |  जय श्रीकृष्ण!  |  जय माता दी!  |  जय हिंद!  |  सागर संग्रह — भक्ति, अध्यात्म, इतिहास और भारतीय संस्कृति का एक अनमोल संगम।  |
           EOF
 
-          # Pango + Cairo se bina matra toote 3D shadow Hindi ticker PNG banana
           python3 - <<'PYEOF'
           import gi
           gi.require_version('Pango', '1.0')
@@ -73,6 +70,7 @@ jobs:
           from gi.repository import Pango, PangoCairo
           import cairo
 
+          # 1. Niche chalne wala Hindi Ticker PNG
           with open('/tmp/scroll.txt', 'r', encoding='utf-8') as f:
               text = f.read().strip()
 
@@ -96,23 +94,77 @@ jobs:
 
           y_pos = max(0, (height - logical_rect.height) // 2)
 
-          # 3D Drop Shadow
           ctx.move_to(14, y_pos + 2)
           ctx.set_source_rgba(0, 0, 0, 0.90)
           PangoCairo.show_layout(ctx, layout)
 
-          # Chamakdar safed text
           ctx.move_to(12, y_pos)
           ctx.set_source_rgba(1, 1, 1, 1)
           PangoCairo.show_layout(ctx, layout)
 
           surface.write_to_png('/tmp/ticker_text.png')
           print(f"Ticker PNG ready: {width}x{height}")
+
+          # 2. MP3 ke liye upar dikhne wala Header PNG: "॥ जय श्री राम ॥" aur "मधुर भजन - सागर संग्रह"
+          header_w, header_h = 1280, 220
+          h_surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, header_w, header_h)
+          h_ctx = cairo.Context(h_surf)
+
+          # Pehli line: ॥ जय श्री राम ॥
+          l1 = PangoCairo.create_layout(h_ctx)
+          l1.set_font_description(Pango.FontDescription("Noto Sans Devanagari Bold 42"))
+          l1.set_text("॥ जय श्री राम ॥", -1)
+          _, r1 = l1.get_pixel_extents()
+          x1 = (header_w - r1.width) // 2
+          y1 = 22
+
+          # Shadow
+          h_ctx.move_to(x1 + 3, y1 + 3)
+          h_ctx.set_source_rgba(0, 0, 0, 0.85)
+          PangoCairo.show_layout(h_ctx, l1)
+          # Golden text
+          h_ctx.move_to(x1, y1)
+          h_ctx.set_source_rgba(1.0, 0.84, 0.35, 1.0)
+          PangoCairo.show_layout(h_ctx, l1)
+
+          # Maroon Pill Box (Dusri line ke peeche)
+          box_w, box_h = 680, 82
+          bx = (header_w - box_w) // 2
+          by = 108
+          rad = 41
+          h_ctx.new_sub_path()
+          h_ctx.arc(bx + box_w - rad, by + rad, rad, -1.5708, 1.5708)
+          h_ctx.arc(bx + rad, by + rad, rad, 1.5708, 4.7124)
+          h_ctx.close_path()
+          h_ctx.set_source_rgba(0.32, 0.04, 0.08, 0.88)
+          h_ctx.fill_preserve()
+          h_ctx.set_source_rgba(0.95, 0.72, 0.25, 0.95)
+          h_ctx.set_line_width(4)
+          h_ctx.stroke()
+
+          # Dusri line: मधुर भजन - सागर संग्रह
+          l2 = PangoCairo.create_layout(h_ctx)
+          l2.set_font_description(Pango.FontDescription("Noto Sans Devanagari Bold 38"))
+          l2.set_text("मधुर भजन - सागर संग्रह", -1)
+          _, r2 = l2.get_pixel_extents()
+          x2 = (header_w - r2.width) // 2
+          y2 = by + (box_h - r2.height) // 2 - 4
+
+          # Shadow
+          h_ctx.move_to(x2 + 2, y2 + 2)
+          h_ctx.set_source_rgba(0, 0, 0, 0.90)
+          PangoCairo.show_layout(h_ctx, l2)
+          # Bright golden/cream text
+          h_ctx.move_to(x2, y2)
+          h_ctx.set_source_rgba(1.0, 0.88, 0.45, 1.0)
+          PangoCairo.show_layout(h_ctx, l2)
+
+          h_surf.write_to_png('/tmp/mp3_header.png')
+          print("MP3 Header PNG ready.")
           PYEOF
 
           cd "$GITHUB_WORKSPACE/$DAY"
 
-          # Sabhi MP3 aur MP4 files ko natural sort mein nikalna
           mapfile -t MEDIA_FILES < <(
             find . -maxdepth 1 -type f \
               \( -iname "*.mp3" -o -iname "*.mp4" \) \
@@ -127,7 +179,6 @@ jobs:
           echo "Kul ${#MEDIA_FILES[@]} media files mili:"
           printf ' - %s\n' "${MEDIA_FILES[@]}"
 
-          # MP3 ke liye background image
           if [ -f "bg.jpg" ]; then
             IMG="$PWD/bg.jpg"
           elif [ -f "bg.png" ]; then
@@ -137,19 +188,16 @@ jobs:
             ffmpeg -y -loglevel error -f lavfi -i "color=c=#080c18:s=1280x720:d=1" -frames:v 1 "$IMG"
           fi
 
-          # 3D Tiranga Patti
           TICKER_BAR="drawbox=y=ih-78:h=4:color=#000000@0.50:t=fill,drawbox=y=ih-74:h=10:color=#ff9933@1.0:t=fill,drawbox=y=ih-74:h=3:color=#ffcc80@0.80:t=fill,drawbox=y=ih-64:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-61:h=48:color=#0a1d4e@0.95:t=fill,drawbox=y=ih-61:h=22:color=#204a9e@0.45:t=fill,drawbox=y=ih-21:h=8:color=#040c24@0.65:t=fill,drawbox=y=ih-13:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-10:h=10:color=#138808@1.0:t=fill,drawbox=y=ih-3:h=3:color=#084703@1.0:t=fill"
 
-          # Animated GIF Logo + 3D Tiranga Scrolling Filter (lightweight, bina lag ke)
           if [ -f "$LOGO_PATH" ]; then
-            FILTER_COMPLEX="[1:v]scale=130:130,format=rgba,colorkey=0x000000:0.15:0.1[scaled_logo];[0:v][scaled_logo]overlay=20:20[v_logo];[v_logo]${TICKER_BAR}[v_bar];[v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
+            FILTER_COMPLEX="[1:v]scale=130:130,format=rgba,colorkey=0x000000:0.08:0.05[scaled_logo];[0:v][scaled_logo]overlay=20:20[v_logo];[v_logo]${TICKER_BAR}[v_bar];[v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
             LOGO_INPUT=(-ignore_loop 0 -i "$LOGO_PATH")
           else
             FILTER_COMPLEX="[0:v]${TICKER_BAR}[v_bar];[v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
             LOGO_INPUT=()
           fi
 
-          # Lagatar MP3 (Real Wave ke saath) aur MP4 chalane wali pipeline
           (
             while true; do
               for f in "${MEDIA_FILES[@]}"; do
@@ -163,13 +211,13 @@ jobs:
                     -map 0:v:0 -map "0:a:0?" \
                     -c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -g 60 \
                     -c:a aac -b:a 128k -ar 44100 -ac 2 \
-                    -af "aresample=async=1" \
+                    -af "aresample=async=1000:first_pts=0" \
                     -f mpegts - || true
 
                 elif [ "$ext_lower" = "mp3" ]; then
-                  echo "Playing MP3 (with Real Wave): $f" >&2
-                  ffmpeg -nostdin -loglevel error -loop 1 -framerate 30 -i "$IMG" -i "$f" \
-                    -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]showwaves=s=1280x220:mode=cline:rate=30:scale=sqrt:colors=#ff9933|#ffffff,format=rgba[wave];[bg][wave]overlay=x=0:y=(H-h)/2-25:shortest=1,format=yuv420p[vout]" \
+                  echo "Playing MP3 (with Mix Golden Wave & Header): $f" >&2
+                  ffmpeg -nostdin -loglevel error -loop 1 -framerate 30 -i "$IMG" -i "$f" -loop 1 -framerate 30 -i /tmp/mp3_header.png \
+                    -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]asplit=2[a1][a2];[a1]showwaves=s=1280x260:mode=cline:rate=30:scale=sqrt:colors=#ff9933|#ffd700,format=rgba[w1];[a2]showwaves=s=1280x200:mode=line:rate=30:scale=sqrt:colors=#ffffff@0.85,format=rgba[w2];[bg][2:v]overlay=x=0:y=45:shortest=1[bg_hdr];[bg_hdr][w1]overlay=x=0:y=340:shortest=1[bg_w1];[bg_w1][w2]overlay=x=0:y=370:shortest=1,format=yuv420p[vout]" \
                     -map "[vout]" -map 1:a:0 \
                     -c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -g 60 \
                     -c:a aac -b:a 128k -ar 44100 -ac 2 \
@@ -178,12 +226,15 @@ jobs:
                 fi
               done
             done
-          ) | ffmpeg -nostdin -loglevel warning -re -fflags +genpts -f mpegts -i pipe:0 \
+          ) | ffmpeg -nostdin -loglevel warning \
+            -fflags +genpts+igndts+discardcorrupt \
+            -re -f mpegts -i pipe:0 \
             "${LOGO_INPUT[@]}" \
             -loop 1 -framerate 30 -i /tmp/ticker_text.png \
             -filter_complex "$FILTER_COMPLEX" -map "[v]" -map 0:a \
             -c:v libx264 -preset ultrafast -tune zerolatency \
             -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
             -c:a aac -b:a 128k -ar 44100 -ac 2 \
+            -avoid_negative_ts make_zero \
             -flvflags no_duration_filesize \
             -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
