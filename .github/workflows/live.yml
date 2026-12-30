@@ -215,14 +215,24 @@ jobs:
                     -f mpegts - || true
 
                 elif [ "$ext_lower" = "mp3" ]; then
-                  echo "Playing MP3 (with Mix Golden Wave & Header): $f" >&2
-                  ffmpeg -nostdin -loglevel error -loop 1 -framerate 30 -i "$IMG" -i "$f" -loop 1 -framerate 30 -i /tmp/mp3_header.png \
-                    -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]asplit=2[a1][a2];[a1]showwaves=s=1280x260:mode=cline:rate=30:scale=sqrt:colors=#ff9933|#ffd700,format=rgba[w1];[a2]showwaves=s=1280x200:mode=line:rate=30:scale=sqrt:colors=#ffffff@0.85,format=rgba[w2];[bg][2:v]overlay=x=0:y=45:shortest=1[bg_hdr];[bg_hdr][w1]overlay=x=0:y=340:shortest=1[bg_w1];[bg_w1][w2]overlay=x=0:y=370:shortest=1,format=yuv420p[vout]" \
-                    -map "[vout]" -map 1:a:0 \
-                    -c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -g 60 \
-                    -c:a aac -b:a 128k -ar 44100 -ac 2 \
-                    -shortest \
-                    -f mpegts - || true
+                  echo "Playing MP3 (with Animated GIF BG & Real Wave): $f" >&2
+                  if [ -f "$GITHUB_WORKSPACE/mp3_bg.gif" ]; then
+                    ffmpeg -nostdin -loglevel error -ignore_loop 0 -i "$GITHUB_WORKSPACE/mp3_bg.gif" -i "$f" \
+                      -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]asplit=2[a1][a2];[a1]showwaves=s=1280x260:mode=cline:rate=30:scale=sqrt:colors=0xff9900|0xffd700,format=rgba[w1];[a2]showwaves=s=1280x200:mode=line:rate=30:scale=sqrt:colors=0xffffff,format=rgba[w2];[bg][w1]overlay=x=0:y=340:shortest=1[bg_w1];[bg_w1][w2]overlay=x=0:y=370:shortest=1,format=yuv420p[vout]" \
+                      -map "[vout]" -map 1:a:0 \
+                      -c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -g 60 \
+                      -c:a aac -b:a 128k -ar 44100 -ac 2 \
+                      -shortest \
+                      -f mpegts - || true
+                  else
+                    ffmpeg -nostdin -loglevel error -loop 1 -framerate 30 -i "$IMG" -i "$f" -loop 1 -framerate 30 -i /tmp/mp3_header.png \
+                      -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]asplit=2[a1][a2];[a1]showwaves=s=1280x260:mode=cline:rate=30:scale=sqrt:colors=0xff9900|0xffd700,format=rgba[w1];[a2]showwaves=s=1280x200:mode=line:rate=30:scale=sqrt:colors=0xffffff,format=rgba[w2];[bg][2:v]overlay=x=0:y=45:shortest=1[bg_hdr];[bg_hdr][w1]overlay=x=0:y=340:shortest=1[bg_w1];[bg_w1][w2]overlay=x=0:y=370:shortest=1,format=yuv420p[vout]" \
+                      -map "[vout]" -map 1:a:0 \
+                      -c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -g 60 \
+                      -c:a aac -b:a 128k -ar 44100 -ac 2 \
+                      -shortest \
+                      -f mpegts - || true
+                  fi
                 fi
               done
             done
