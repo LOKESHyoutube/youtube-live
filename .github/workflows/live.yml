@@ -1,13 +1,13 @@
-
 name: 24/7 YouTube Live Stream
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 0 * * *'
-    - cron: '0 6 * * *'
-    - cron: '0 12 * * *'
-    - cron: '0 18 * * *'
+    # Har 6 ghante mein apne aap refresh hoga (24/7 live ke liye)
+    - cron: '0 0 * * *'   # Subah 5:30 AM IST
+    - cron: '0 6 * * *'   # Dopahar 11:30 AM IST
+    - cron: '0 12 * * *'  # Shaam 5:30 PM IST
+    - cron: '0 18 * * *'  # Raat 11:30 PM IST
 
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install FFmpeg and Hindi Fonts
+      - name: Install FFmpeg & Hindi Fonts
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -45,24 +45,27 @@ jobs:
           set -Eeuo pipefail
 
           if [ -z "${YOUTUBE_KEY:-}" ]; then
-            echo "ERROR: YOUTUBE_KEY secret missing."
+            echo "ERROR: YOUTUBE_KEY secret missing!"
             exit 1
           fi
 
+          # Aaj ka din (IST ke hisaab se)
           DAY=$(TZ="Asia/Kolkata" date +"%A")
-          echo "Today: $DAY"
+          echo "Aaj ka din hai: $DAY"
 
           if [ ! -d "$DAY" ]; then
-            echo "ERROR: Folder $DAY not found."
+            echo "ERROR: Folder $DAY nahi mila!"
             exit 1
           fi
 
           LOGO_PATH="$GITHUB_WORKSPACE/logo.png"
 
+          # Aapka poora shuddh Hindi message
           cat > /tmp/scroll.txt <<'EOF'
-          स्वागत है आप सभी भक्तजनों एवं दर्शकों का हमारे चैनल 'सागर संग्रह' में। | यहाँ आपको भगवान शिव, श्रीराम, श्रीकृष्ण, हनुमान जी एवं माता रानी के मधुर भजन, आरती, मंत्र, चालीसा तथा भारतीय संस्कृति, सनातन धर्म और भारत के गौरवशाली इतिहास से जुड़ी ज्ञानवर्धक जानकारियाँ मिलेंगी। | यदि आपको यह लाइव प्रसारण पसंद आए, तो कृपया वीडियो को लाइक करें, शेयर करें और चैनल को सब्सक्राइब कर घंटी का बटन ज़रूर दबाएँ। | हर हर महादेव! | जय श्रीराम! | जय हिंद!
+          स्वागत है आप सभी भक्तजनों एवं दर्शकों का हमारे अपने चैनल 'सागर संग्रह' में।  |  सागर संग्रह पर आपका हार्दिक अभिनंदन है। हमारा प्रयास है कि भारतीय संस्कृति, सनातन परंपरा, धर्म, अध्यात्म और भारत के गौरवशाली इतिहास से जुड़ी महत्वपूर्ण जानकारियाँ आप सभी तक पहुँचाई जाएँ।  |  यहाँ आपको भगवान शिव के भजन, महादेव की महिमा, शिव मंत्र, महामृत्युंजय मंत्र, शिव तांडव स्तोत्र, श्रीराम भजन, श्रीकृष्ण भजन, राधा-कृष्ण के मधुर भजन, हनुमान चालीसा, सुंदरकांड, दुर्गा माता के भजन, देवी गीत, आरती, चालीसा, स्तुति, मंत्र जाप और धार्मिक संगीत सुनने को मिलेगा।  |  सुबह की भक्तिमय वंदना से लेकर संध्या आरती तक, भक्ति और आध्यात्मिकता के इस सुंदर सफ़र में हमारे साथ जुड़े रहिए।  |  यदि आपको यह लाइव प्रसारण पसंद आए, तो कृपया वीडियो को लाइक करें, अपने परिवार और मित्रों के साथ शेयर करें और चैनल को सब्सक्राइब कर घंटी का बटन ज़रूर दबाएँ।  |  हर हर महादेव!  |  जय श्रीराम!  |  जय श्रीकृष्ण!  |  जय माता दी!  |  जय हिंद!  |  सागर संग्रह — भक्ति, अध्यात्म, इतिहास और भारतीय संस्कृति का एक अनमोल संगम।  |
           EOF
 
+          # Pango + Cairo se bina matra toote 3D shadow Hindi ticker PNG banana
           python3 - <<'PYEOF'
           import gi
           gi.require_version('Pango', '1.0')
@@ -70,45 +73,46 @@ jobs:
           from gi.repository import Pango, PangoCairo
           import cairo
 
-          with open('/tmp/scroll.txt', encoding='utf-8') as f:
-              message = f.read().strip()
+          with open('/tmp/scroll.txt', 'r', encoding='utf-8') as f:
+              text = f.read().strip()
 
-          font = Pango.FontDescription("Noto Sans Devanagari Bold 20")
+          font_desc = Pango.FontDescription("Noto Sans Devanagari Bold 20")
 
-          surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)
+          dummy_surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)
+          dummy_ctx = cairo.Context(dummy_surface)
+          layout = PangoCairo.create_layout(dummy_ctx)
+          layout.set_font_description(font_desc)
+          layout.set_text(text, -1)
+
+          _, logical_rect = layout.get_pixel_extents()
+          width = max(100, logical_rect.width + 24)
+          height = max(46, logical_rect.height + 8)
+
+          surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
           ctx = cairo.Context(surface)
           layout = PangoCairo.create_layout(ctx)
-          layout.set_font_description(font)
-          layout.set_text(message, -1)
+          layout.set_font_description(font_desc)
+          layout.set_text(text, -1)
 
-          logical = layout.get_pixel_extents()[1]
-          width = max(100, logical.width + 30)
-          height = max(50, logical.height + 12)
+          y_pos = max(0, (height - logical_rect.height) // 2)
 
-          surface = cairo.ImageSurface(
-              cairo.FORMAT_ARGB32, width, height
-          )
-          ctx = cairo.Context(surface)
-          layout = PangoCairo.create_layout(ctx)
-          layout.set_font_description(font)
-          layout.set_text(message, -1)
-
-          y = max(0, (height - logical.height) // 2)
-
-          ctx.move_to(14, y + 2)
-          ctx.set_source_rgba(0, 0, 0, 0.9)
+          # 3D Drop Shadow
+          ctx.move_to(14, y_pos + 2)
+          ctx.set_source_rgba(0, 0, 0, 0.90)
           PangoCairo.show_layout(ctx, layout)
 
-          ctx.move_to(12, y)
+          # Chamakdar safed text
+          ctx.move_to(12, y_pos)
           ctx.set_source_rgba(1, 1, 1, 1)
           PangoCairo.show_layout(ctx, layout)
 
           surface.write_to_png('/tmp/ticker_text.png')
-          print("Hindi ticker created.")
+          print(f"Ticker PNG ready: {width}x{height}")
           PYEOF
 
           cd "$GITHUB_WORKSPACE/$DAY"
 
+          # Sabhi MP3 aur MP4 files ko natural sort mein nikalna
           mapfile -t MEDIA_FILES < <(
             find . -maxdepth 1 -type f \
               \( -iname "*.mp3" -o -iname "*.mp4" \) \
@@ -116,109 +120,70 @@ jobs:
           )
 
           if [ "${#MEDIA_FILES[@]}" -eq 0 ]; then
-            echo "ERROR: No MP3 or MP4 files found."
+            echo "ERROR: Folder khali hai! Koi MP3 ya MP4 file nahi mili."
             exit 1
           fi
 
-          printf 'Media files:\n'
-          printf '%s\n' "${MEDIA_FILES[@]}"
+          echo "Kul ${#MEDIA_FILES[@]} media files mili:"
+          printf ' - %s\n' "${MEDIA_FILES[@]}"
 
-          if [ -f bg.jpg ]; then
+          # MP3 ke liye background image
+          if [ -f "bg.jpg" ]; then
             IMG="$PWD/bg.jpg"
-          elif [ -f bg.png ]; then
+          elif [ -f "bg.png" ]; then
             IMG="$PWD/bg.png"
           else
             IMG="/tmp/bg_temp.jpg"
-            ffmpeg -y -v error \
-              -f lavfi -i "color=c=#080c18:s=1280x720" \
-              -frames:v 1 "$IMG"
+            ffmpeg -y -loglevel error -f lavfi -i "color=c=#080c18:s=1280x720:d=1" -frames:v 1 "$IMG"
           fi
 
-          TICKER_BAR="drawbox=y=642:h=4:color=#000000@0.5:t=fill,drawbox=y=646:h=10:color=#ff9933:t=fill,drawbox=y=656:h=3:color=white:t=fill,drawbox=y=659:h=48:color=#0a1d4e@0.95:t=fill,drawbox=y=659:h=22:color=#204a9e@0.45:t=fill,drawbox=y=699:h=8:color=#040c24@0.65:t=fill,drawbox=y=707:h=3:color=white:t=fill,drawbox=y=710:h=10:color=#138808:t=fill"
+          # 3D Tiranga Patti
+          TICKER_BAR="drawbox=y=ih-78:h=4:color=#000000@0.50:t=fill,drawbox=y=ih-74:h=10:color=#ff9933@1.0:t=fill,drawbox=y=ih-74:h=3:color=#ffcc80@0.80:t=fill,drawbox=y=ih-64:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-61:h=48:color=#0a1d4e@0.95:t=fill,drawbox=y=ih-61:h=22:color=#204a9e@0.45:t=fill,drawbox=y=ih-21:h=8:color=#040c24@0.65:t=fill,drawbox=y=ih-13:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-10:h=10:color=#138808@1.0:t=fill,drawbox=y=ih-3:h=3:color=#084703@1.0:t=fill"
 
-          # Build video overlay filter
+          # Logo + 3D Tiranga Scrolling Filter (lightweight, bina lag ke)
           if [ -f "$LOGO_PATH" ]; then
-            FILTER_COMPLEX="[1:v]scale=150:-1:flags=lanczos[logo];[0:v][logo]overlay=20:20[v1];[v1]${TICKER_BAR}[v2];[v2][2:v]overlay=x='W-mod(t*85,W+w)':y='659+(48-h)/2':eof_action=repeat[v]"
+            FILTER_COMPLEX="[1:v]scale=150:-1[scaled_logo];[0:v][scaled_logo]overlay=20:20[v_logo];[v_logo]${TICKER_BAR}[v_bar];[v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
             LOGO_INPUT=(-i "$LOGO_PATH")
-            TICKER_INDEX=2
           else
-            FILTER_COMPLEX="[0:v]${TICKER_BAR}[v1];[v1][1:v]overlay=x='W-mod(t*85,W+w)':y='659+(48-h)/2':eof_action=repeat[v]"
+            FILTER_COMPLEX="[0:v]${TICKER_BAR}[v_bar];[v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
             LOGO_INPUT=()
-            TICKER_INDEX=1
           fi
 
-          cleanup() {
-            echo "Stopping stream..."
-          }
-          trap cleanup EXIT
+          # Lagatar MP3 (Real Wave ke saath) aur MP4 chalane wali pipeline
+          (
+            while true; do
+              for f in "${MEDIA_FILES[@]}"; do
+                ext="${f##*.}"
+                ext_lower="${ext,,}"
 
-          # Sequential media playlist
-          while true; do
+                if [ "$ext_lower" = "mp4" ]; then
+                  echo "Playing MP4: $f" >&2
+                  ffmpeg -nostdin -loglevel error -i "$f" \
+                    -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p" \
+                    -map 0:v:0 -map "0:a:0?" \
+                    -c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -g 60 \
+                    -c:a aac -b:a 128k -ar 44100 -ac 2 \
+                    -af "aresample=async=1" \
+                    -f mpegts - || true
 
-            for f in "${MEDIA_FILES[@]}"; do
-
-              echo "Now playing: $f"
-
-              ext="${f##*.}"
-              ext="${ext,,}"
-
-              if [ "$ext" = "mp4" ]; then
-
-                ffmpeg -nostdin -hide_banner -loglevel warning \
-                  -re -stream_loop -1 -i "$f" \
-                  -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p" \
-                  -map 0:v:0 -map "0:a:0?" \
-                  -c:v libx264 -preset ultrafast -tune zerolatency \
-                  -b:v 1800k -maxrate 2200k -bufsize 4400k \
-                  -g 60 -pix_fmt yuv420p \
-                  -c:a aac -b:a 128k -ar 44100 -ac 2 \
-                  -af "aresample=async=1000:first_pts=0" \
-                  -f mpegts - |
-
-                ffmpeg -nostdin -hide_banner -loglevel warning \
-                  -re -fflags +genpts -i pipe:0 \
-                  "${LOGO_INPUT[@]}" \
-                  -loop 1 -framerate 30 -i /tmp/ticker_text.png \
-                  -filter_complex "$FILTER_COMPLEX" \
-                  -map "[v]" -map 0:a:0? \
-                  -c:v libx264 -preset veryfast \
-                  -b:v 2000k -maxrate 2500k -bufsize 5000k \
-                  -pix_fmt yuv420p -g 60 \
-                  -c:a aac -b:a 128k -ar 44100 -ac 2 \
-                  -flvflags no_duration_filesize \
-                  -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
-
-              elif [ "$ext" = "mp3" ]; then
-
-                ffmpeg -nostdin -hide_banner -loglevel warning \
-                  -re -loop 1 -framerate 30 -i "$IMG" \
-                  -re -i "$f" \
-                  -filter_complex \
-                  "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p[bg];[1:a]showwaves=s=1280x220:mode=cline:rate=30:scale=sqrt:colors=0xff9933|0xffffff,format=rgba[wave];[bg][wave]overlay=x=0:y=(H-h)/2-25:shortest=1,format=yuv420p[vout]" \
-                  -map "[vout]" -map 1:a:0 \
-                  -c:v libx264 -preset ultrafast \
-                  -b:v 1800k -maxrate 2200k -bufsize 4400k \
-                  -g 60 -pix_fmt yuv420p \
-                  -c:a aac -b:a 128k -ar 44100 -ac 2 \
-                  -f mpegts - |
-
-                ffmpeg -nostdin -hide_banner -loglevel warning \
-                  -re -fflags +genpts -i pipe:0 \
-                  "${LOGO_INPUT[@]}" \
-                  -loop 1 -framerate 30 -i /tmp/ticker_text.png \
-                  -filter_complex "$FILTER_COMPLEX" \
-                  -map "[v]" -map 0:a:0 \
-                  -c:v libx264 -preset veryfast \
-                  -b:v 2000k -maxrate 2500k -bufsize 5000k \
-                  -pix_fmt yuv420p -g 60 \
-                  -c:a aac -b:a 128k -ar 44100 -ac 2 \
-                  -flvflags no_duration_filesize \
-                  -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
-
-              fi
-
-              echo "Media finished: $f"
-
+                elif [ "$ext_lower" = "mp3" ]; then
+                  echo "Playing MP3 (with Real Wave): $f" >&2
+                  ffmpeg -nostdin -loglevel error -loop 1 -framerate 30 -i "$IMG" -i "$f" \
+                    -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]showwaves=s=1280x220:mode=cline:rate=30:scale=sqrt:colors=#ff9933|#ffffff,format=rgba[wave];[bg][wave]overlay=x=0:y=(H-h)/2-25:shortest=1,format=yuv420p[vout]" \
+                    -map "[vout]" -map 1:a:0 \
+                    -c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -g 60 \
+                    -c:a aac -b:a 128k -ar 44100 -ac 2 \
+                    -shortest \
+                    -f mpegts - || true
+                fi
+              done
             done
-
-          done
+          ) | ffmpeg -nostdin -loglevel warning -re -fflags +genpts -f mpegts -i pipe:0 \
+            "${LOGO_INPUT[@]}" \
+            -loop 1 -framerate 30 -i /tmp/ticker_text.png \
+            -filter_complex "$FILTER_COMPLEX" -map "[v]" -map 0:a \
+            -c:v libx264 -preset ultrafast -tune zerolatency \
+            -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
+            -c:a aac -b:a 128k -ar 44100 -ac 2 \
+            -flvflags no_duration_filesize \
+            -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
