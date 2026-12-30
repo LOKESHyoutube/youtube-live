@@ -36,8 +36,8 @@ jobs:
             exit 1
           fi
 
-          # लोगो का पाथ
-          LOGO_PATH="../logo.png"
+          # लोगो का पाथ (नई GIF फ़ाइल)
+          LOGO_PATH="../logo.png.gif"
 
           # छोटा, व्यवस्थित और 100% शुद्ध हिंदी मैसेज
           cat << 'EOF' > /tmp/scroll.txt
@@ -119,7 +119,7 @@ jobs:
           # लोगो + 3D तिरंगा स्क्रॉलिंग फ़िल्टर
           if [ -f "$LOGO_PATH" ]; then
             FILTER_COMPLEX="[1:v]scale=150:-1:flags=lanczos,unsharp=3:3:0.8:3:3:0.0[scaled_logo]; [0:v][scaled_logo]overlay=20:20+4*sin(t*2)[v_logo]; [v_logo]${TICKER_BAR}[v_bar]; [v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
-            LOGO_INPUT="-i $LOGO_PATH"
+            LOGO_INPUT="-ignore_loop 0 -i $LOGO_PATH"
           else
             FILTER_COMPLEX="[0:v]${TICKER_BAR}[v_bar]; [v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
             LOGO_INPUT=""
