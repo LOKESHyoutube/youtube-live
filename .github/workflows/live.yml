@@ -1,369 +1,152 @@
-
 name: 24/7 YouTube Live Stream
 
 on:
   workflow_dispatch:
-
   schedule:
-    - cron: '0 0 * * *'
-    - cron: '0 6 * * *'
-    - cron: '0 12 * * *'
-    - cron: '0 18 * * *'
-
-  push:
-    paths:
-      - 'Monday/**'
-      - 'Tuesday/**'
-      - 'Wednesday/**'
-      - 'Thursday/**'
-      - 'Friday/**'
-      - 'Saturday/**'
-      - 'Sunday/**'
-      - 'logo.png'
-
-concurrency:
-  group: sagar-sangrah-live
-  cancel-in-progress: true
-
-permissions:
-  contents: read
+    # हर 6 घंटे में अपने आप शुरू/रिफ़्रेश होगा (24/7 लाइव के लिए)
+    - cron: '0 0 * * *'   # सुबह 5:30 AM IST
+    - cron: '0 6 * * *'   # दोपहर 11:30 AM IST
+    - cron: '0 12 * * *'  # शाम 5:30 PM IST
+    - cron: '0 18 * * *'  # रात 11:30 PM IST
 
 jobs:
   stream:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 350 # GitHub Actions की सीमा (~6 घंटे) के हिसाब से
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install FFmpeg and Hindi Fonts
+      - name: Install FFmpeg & Hindi Fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-ui-core fonts-indic python3
-          ffmpeg -filters | grep -E 'showfreqs|subtitles'
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-ui-core fonts-indic python3-gi python3-gi-cairo gir1.2-pango-1.0
 
-      - name: Prepare and Start Live Stream
+      - name: Start YouTube Live Stream
         env:
           YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
         run: |
-          set -Eeuo pipefail
-
-          if [ -z "${YOUTUBE_KEY:-}" ]; then
-            echo "YOUTUBE_KEY secret missing!"
-            exit 1
-          fi
-
-          DAY="$(TZ=Asia/Kolkata date +%A)"
-          echo "Selected folder: $DAY"
+          # आज का दिन निकालना (भारत के समय के हिसाब से)
+          DAY=$(TZ="Asia/Kolkata" date +"%A")
+          echo "Aaj ka din hai: $DAY"
 
           if [ ! -d "$DAY" ]; then
-            echo "Folder not found: $DAY"
+            echo "Folder $DAY nahi mila!"
             exit 1
           fi
 
-          LOGO="$GITHUB_WORKSPACE/logo.png"
-          FONT="/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"
+          # लोगो का पाथ
+          LOGO_PATH="../logo.png"
 
-          if [ ! -f "$FONT" ]; then
-            echo "Hindi font missing!"
-            exit 1
-          fi
+          # छोटा, व्यवस्थित और 100% शुद्ध हिंदी मैसेज
+          cat << 'EOF' > /tmp/scroll.txt
+          स्वागत है आप सभी भक्तजनों एवं दर्शकों का हमारे चैनल 'सागर संग्रह' में।  |  यहाँ आपको भगवान शिव, श्रीराम, श्रीकृष्ण, हनुमान जी एवं माता रानी के मधुर भजन, आरती, मंत्र, चालीसा तथा भारतीय संस्कृति, सनातन धर्म और भारत के गौरवशाली इतिहास से जुड़ी ज्ञानवर्धक जानकारियाँ मिलेंगी।  |  यदि आपको यह लाइव प्रसारण पसंद आए, तो कृपया वीडियो को लाइक करें, शेयर करें और चैनल को सब्सक्राइब कर घंटी का बटन ज़रूर दबाएँ।  |  हर हर महादेव!  |  जय श्रीराम!  |  जय हिंद!  |
+          EOF
+
+          # Pango + Cairo से बिल्कुल सही मात्राओं वाला 3D शैडो हिंदी टेक्स्ट PNG बनाना
+          python3 - << 'PYEOF'
+          import gi
+          gi.require_version('Pango', '1.0')
+          gi.require_version('PangoCairo', '1.0')
+          from gi.repository import Pango, PangoCairo
+          import cairo
+
+          with open('/tmp/scroll.txt', 'r', encoding='utf-8') as f:
+              text = f.read().strip()
+
+          dummy_surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)
+          dummy_ctx = cairo.Context(dummy_surface)
+          layout = PangoCairo.create_layout(dummy_ctx)
+          font_desc = Pango.FontDescription("Noto Sans Devanagari Bold 20")
+          layout.set_font_description(font_desc)
+          layout.set_text(text, -1)
+
+          _, logical_rect = layout.get_pixel_extents()
+          width = logical_rect.width + 24
+          height = max(46, logical_rect.height + 8)
+
+          surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+          ctx = cairo.Context(surface)
+          layout = PangoCairo.create_layout(ctx)
+          layout.set_font_description(font_desc)
+          layout.set_text(text, -1)
+
+          y_pos = max(0, (height - logical_rect.height) // 2)
+
+          # 3D ड्रॉप शैडो
+          ctx.move_to(12 + 2, y_pos + 2)
+          ctx.set_source_rgba(0, 0, 0, 0.90)
+          PangoCairo.show_layout(ctx, layout)
+
+          # चमकदार सफ़ेद हिंदी टेक्स्ट
+          ctx.move_to(12, y_pos)
+          ctx.set_source_rgba(1, 1, 1, 1)
+          PangoCairo.show_layout(ctx, layout)
+
+          surface.write_to_png('/tmp/ticker_text.png')
+          print(f"Ticker PNG ready: {width}x{height}")
+          PYEOF
 
           cd "$DAY"
 
-          if [ -f bg.jpg ]; then
-            BG="$PWD/bg.jpg"
-          elif [ -f bg.png ]; then
-            BG="$PWD/bg.png"
+          MP4_COUNT=$(ls -1 *.mp4 2>/dev/null | wc -l)
+          MP3_COUNT=$(ls -1 *.mp3 2>/dev/null | wc -l)
+
+          # 3D नेशनल (तिरंगा) ब्रॉडकास्ट पट्टी: ऊपर केसरिया 3D बेवेल + सफ़ेद लाइन + बीच में गहरा नेवी ब्लू 3D ग्लास + नीचे हरा 3D बेवेल
+          TICKER_BAR="drawbox=y=ih-66:h=4:color=#000000@0.45:t=fill,drawbox=y=ih-62:h=5:color=#ff9933@1.0:t=fill,drawbox=y=ih-62:h=2:color=#ffc266@0.85:t=fill,drawbox=y=ih-57:h=2:color=#ffffff@0.95:t=fill,drawbox=y=ih-55:h=48:color=#0a1d4e@0.95:t=fill,drawbox=y=ih-55:h=22:color=#204a9e@0.45:t=fill,drawbox=y=ih-15:h=8:color=#040c24@0.65:t=fill,drawbox=y=ih-7:h=5:color=#138808@1.0:t=fill,drawbox=y=ih-2:h=2:color=#0a4a04@1.0:t=fill"
+
+          TICKER_INPUT="-loop 1 -i /tmp/ticker_text.png"
+
+          # लोगो को संतुलित साइज़ (150px) और बिल्कुल शार्प/साफ़ (lanczos + unsharp) करके ऊपर बाईं तरफ़ सेट करने वाला फ़िल्टर + 3D स्क्रॉलिंग टेक्स्ट
+          if [ -f "$LOGO_PATH" ]; then
+            FILTER_COMPLEX="[1:v]scale=150:-1:flags=lanczos,unsharp=3:3:0.8:3:3:0.0[scaled_logo]; [0:v][scaled_logo]overlay=20:20+4*sin(t*2)[v_logo]; [v_logo]${TICKER_BAR}[v_bar]; [v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-55+(48-h)/2':eof_action=repeat[v]"
+            LOGO_INPUT="-i $LOGO_PATH"
           else
-            BG="/tmp/sagar-background.jpg"
-            ffmpeg -hide_banner -loglevel error \
-              -f lavfi -i "color=c=0x170909:s=1280x720" \
-              -frames:v 1 -y "$BG"
+            FILTER_COMPLEX="[0:v]${TICKER_BAR}[v_bar]; [v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-55+(48-h)/2':eof_action=repeat[v]"
+            LOGO_INPUT=""
           fi
 
-          mkdir -p /tmp/sagar-segments
-          rm -f /tmp/sagar-segments/*
+          if [ "$MP4_COUNT" -gt 0 ]; then
+            echo "MP4 videos mil gaye. Stream shuru ho rahi hai..."
+            > list.txt
+            for f in *.mp4; do
+              echo "file '$f'" >> list.txt
+            done
 
-          cat > /tmp/sagar-messages.txt <<'EOF'
-          स्वागत है आप सभी भक्तजनों एवं दर्शकों का हमारे अपने चैनल सागर संग्रह में।
-          सागर संग्रह पर आपका हार्दिक अभिनंदन है। हमारा प्रयास है कि भारतीय संस्कृति, सनातन परंपरा, धर्म, अध्यात्म और भारत के गौरवशाली इतिहास से जुड़ी महत्वपूर्ण जानकारियाँ आप सभी तक पहुँचाई जाएँ।
-          यहाँ आपको भगवान शिव के भजन, महादेव की महिमा, शिव मंत्र, महामृत्युंजय मंत्र, शिव तांडव स्तोत्र, श्रीराम भजन, श्रीकृष्ण भजन, राधा-कृष्ण के मधुर भजन, हनुमान चालीसा, सुंदरकांड, दुर्गा माता के भजन, देवी गीत, आरती, चालीसा, स्तुति, मंत्र जाप और धार्मिक संगीत सुनने को मिलेगा।
-          सुबह की भक्तिमय वंदना से लेकर संध्या आरती तक, भक्ति और आध्यात्मिकता के इस सुंदर सफ़र में हमारे साथ जुड़े रहिए।
-          इसके साथ ही सागर संग्रह पर आपको रामायण, महाभारत, श्रीमद्भगवद्गीता, पुराणों की कथाएँ, देवी-देवताओं के रोचक प्रसंग, धार्मिक मान्यताएँ, प्राचीन मंदिरों का इतिहास, तीर्थस्थलों की महिमा और सनातन धर्म से जुड़ी ज्ञानवर्धक जानकारियाँ भी देखने और सुनने को मिलेंगी।
-          भारत का इतिहास हमारी पहचान और हमारा गौरव है। हमारे वीर योद्धाओं, महान राजाओं, महाराजाओं, स्वतंत्रता सेनानियों, क्रांतिकारियों, महापुरुषों, ऐतिहासिक युद्धों, प्राचीन सभ्यताओं, किलों, महलों और ऐतिहासिक स्थलों की गौरवगाथाएँ भी आप तक पहुँचाने का हमारा प्रयास है।
-          आइए, अपने इतिहास को जानें, अपनी संस्कृति को समझें और अपनी आने वाली पीढ़ियों तक भारत की गौरवशाली विरासत पहुँचाएँ।
-          यदि आपको हमारे भजन, आरती, धार्मिक कार्यक्रम, ऐतिहासिक जानकारियाँ और सांस्कृतिक प्रस्तुतियाँ पसंद आती हैं, तो चैनल को सब्सक्राइब ज़रूर करें।
-          इस लाइव प्रसारण को लाइक करें और अपने परिवार, मित्रों एवं परिचितों के साथ साझा करें।
-          घंटी का बटन दबाएँ, ताकि सागर संग्रह पर आने वाले नए वीडियो और लाइव प्रसारण की जानकारी आपको समय पर मिलती रहे।
-          आप सभी दर्शकों का प्यार और सहयोग हमारे लिए अनमोल है। आपके जुड़ने से ही यह परिवार आगे बढ़ता है।
-          आइए, कुछ पल भक्ति के नाम करें, कुछ पल अपने इतिहास के नाम करें और कुछ पल अपनी संस्कृति के नाम करें।
-          हर हर महादेव!
-          जय श्रीराम!
-          जय श्रीकृष्ण!
-          जय माता दी!
-          जय हिंद!
-          सागर संग्रह — भक्ति, अध्यात्म, इतिहास और भारतीय संस्कृति का एक अनमोल संगम।
-          आप सभी का बहुत-बहुत धन्यवाद।
-          EOF
+            ffmpeg -re -stream_loop -1 -f concat -safe 0 -i list.txt $LOGO_INPUT $TICKER_INPUT -filter_complex "$FILTER_COMPLEX" -map "[v]" -map 0:a \
+              -c:v libx264 -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
+              -c:a aac -b:a 128k -ar 44100 \
+              -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
 
-          python3 - <<'PY'
-          import pathlib
-          import subprocess
-          import json
-          import sys
-          import math
+          elif [ "$MP3_COUNT" -gt 0 ]; then
+            echo "MP3 audio mil gaya. Stream shuru ho rahi hai..."
+            if [ -f "bg.jpg" ]; then
+              IMG="bg.jpg"
+            elif [ -f "bg.png" ]; then
+              IMG="bg.png"
+            else
+              ffmpeg -f lavfi -i color=c=black:s=1280x720:d=1 -frames:v 1 bg_temp.jpg
+              IMG="bg_temp.jpg"
+            fi
 
-          folder = pathlib.Path.cwd()
-          logo = pathlib.Path("..") / "logo.png"
-          bg = folder / "bg.jpg"
-          if not bg.exists():
-              bg = folder / "bg.png"
-          if not bg.exists():
-              bg = pathlib.Path("/tmp/sagar-background.jpg")
+            > audio.txt
+            for f in *.mp3; do
+              echo "file '$f'" >> audio.txt
+            done
 
-          messages = [
-              x.strip()
-              for x in pathlib.Path("/tmp/sagar-messages.txt").read_text(encoding="utf-8").splitlines()
-              if x.strip()
-          ]
+            if [ -f "$LOGO_PATH" ]; then
+              AUDIO_MAP="-map 3:a"
+            else
+              AUDIO_MAP="-map 2:a"
+            fi
 
-          media = sorted(
-              [
-                  p for p in folder.iterdir()
-                  if p.is_file() and p.suffix.lower() in (".mp3", ".mp4")
-              ],
-              key=lambda p: p.name.casefold()
-          )
-
-          if not media:
-              print("No MP3 or MP4 files found.")
-              sys.exit(1)
-
-          def probe(path):
-              r = subprocess.run(
-                  [
-                      "ffprobe", "-v", "error",
-                      "-show_entries", "format=duration",
-                      "-of", "json", str(path)
-                  ],
-                  capture_output=True, text=True, check=True
-              )
-              d = float(json.loads(r.stdout)["format"]["duration"])
-              if not math.isfinite(d) or d <= 0:
-                  raise ValueError("Invalid duration: " + path.name)
-              return d
-
-          def audio_exists(path):
-              r = subprocess.run(
-                  [
-                      "ffprobe", "-v", "error",
-                      "-select_streams", "a",
-                      "-show_entries", "stream=index",
-                      "-of", "json", str(path)
-                  ],
-                  capture_output=True, text=True, check=True
-              )
-              return bool(json.loads(r.stdout).get("streams"))
-
-          def ass_time(seconds):
-              cs = int(round(seconds * 100))
-              h, cs = divmod(cs, 360000)
-              m, cs = divmod(cs, 6000)
-              s, cs = divmod(cs, 100)
-              return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
-
-          def make_ass(duration, destination):
-              header = """[Script Info]
-          ScriptType: v4.00+
-          PlayResX: 1280
-          PlayResY: 720
-          WrapStyle: 2
-          ScaledBorderAndShadow: yes
-
-          [V4+ Styles]
-          Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-          Style: Ticker,Noto Sans Devanagari,25,&H00FFFFFF,&H0000D7FF,&H00150000,&H90000000,-1,0,0,0,100,100,0,0,1,2,2,7,20,20,0,1
-
-          [Events]
-          Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-          """
-
-              events = []
-              start = 0.0
-              index = 0
-              while start < duration:
-                  end = min(start + 35.0, duration)
-                  if end <= start:
-                      break
-
-                  span_ms = int((end - start) * 1000)
-                  message = messages[index % len(messages)]
-                  message = message.replace("{", r"\{").replace("}", r"\}")
-                  move = (
-                      r"{\move(1280,675,-2200,675,0,"
-                      + str(span_ms) + r")}"
-                  )
-                  events.append(
-                      "Dialogue: 0,"
-                      + ass_time(start) + ","
-                      + ass_time(end)
-                      + ",Ticker,,0,0,0,,"
-                      + move + message
-                  )
-                  start += 35.0
-                  index += 1
-
-              destination.write_text(
-                  header + "\n".join(events) + "\n",
-                  encoding="utf-8"
-              )
-
-          def run(args):
-              subprocess.run(args, check=True)
-
-          playlist = pathlib.Path("/tmp/sagar-playlist.txt")
-          entries = []
-
-          for number, source in enumerate(media, 1):
-              duration = probe(source)
-              mp3 = source.suffix.lower() == ".mp3"
-              output = pathlib.Path("/tmp/sagar-segments") / f"{number:05d}.mp4"
-              ass = pathlib.Path("/tmp") / f"sagar-ticker-{number:05d}.ass"
-
-              make_ass(duration, ass)
-
-              args = ["ffmpeg", "-hide_banner", "-y", "-loglevel", "warning"]
-
-              if mp3:
-                  args += ["-loop", "1", "-framerate", "25", "-i", str(bg)]
-                  args += ["-i", str(source)]
-                  audio_index = 1
-                  logo_index = 2
-              else:
-                  args += ["-i", str(source)]
-                  audio_index = 0
-                  logo_index = 1
-
-              has_logo = logo.is_file()
-              if has_logo:
-                  args += ["-i", str(logo)]
-
-              has_audio = mp3 or audio_exists(source)
-
-              if not has_audio:
-                  silence_index = 2 if has_logo else 1
-                  args += [
-                      "-f", "lavfi",
-                      "-t", str(duration),
-                      "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"
-                  ]
-                  audio_index = silence_index
-
-              filters = [
-                  "[0:v]scale=1280:720:"
-                  "force_original_aspect_ratio=increase,"
-                  "crop=1280:720,setsar=1[base]"
-              ]
-
-              current = "[base]"
-
-              if mp3:
-                  filters += [
-                      "[1:a:0]asplit=2[aout][avis]",
-                      "[avis]showfreqs=s=1280x170:"
-                      "mode=bar:ascale=log:fscale=log:"
-                      "win_size=2048:colors=orange[spec]",
-                      "[base][spec]overlay=0:475:format=auto[viz]"
-                  ]
-                  current = "[viz]"
-
-              if has_logo:
-                  filters += [
-                      f"[{logo_index}:v]scale=120:-1:flags=lanczos[smalllogo]",
-                      f"{current}[smalllogo]overlay=24:24[withlogo]"
-                  ]
-                  current = "[withlogo]"
-
-              # Premium 3D-style maroon and saffron ticker.
-              # Moving golden highlight is deliberately subtle.
-              ticker_filter = (
-                  "drawbox=x=0:y=662:w=iw:h=58:"
-                  "color=0x310000@0.98:t=fill,"
-                  "drawbox=x=0:y=665:w=iw:h=25:"
-                  "color=0x9B3500@0.96:t=fill,"
-                  "drawbox=x=0:y=690:w=iw:h=27:"
-                  "color=0x610000@0.98:t=fill,"
-                  "drawbox=x=0:y=662:w=iw:h=3:"
-                  "color=0xFFD700@1:t=fill,"
-                  "drawbox=x=0:y=717:w=iw:h=3:"
-                  "color=0xFFD700@1:t=fill,"
-                  "drawbox=x=0:y=690:w=iw:h=2:"
-                  "color=0xF2A900@0.8:t=fill,"
-                  "drawbox=x='mod(t*100,1400)-120':"
-                  "y=665:w=100:h=50:"
-                  "color=0xFFE9A0@0.13:t=fill"
-              )
-
-              filters.append(
-                  f"{current}{ticker_filter},"
-                  f"subtitles=filename='{ass}':"
-                  "fontsdir='/usr/share/fonts/truetype/noto'[vout]"
-              )
-
-              args += [
-                  "-filter_complex", ";".join(filters),
-                  "-map", "[vout]"
-              ]
-
-              if mp3:
-                  args += ["-map", "[aout]"]
-              else:
-                  args += ["-map", f"{audio_index}:a:0"]
-
-              args += [
-                  "-t", str(duration),
-                  "-r", "25",
-                  "-fps_mode", "cfr",
-                  "-c:v", "libx264",
-                  "-preset", "ultrafast",
-                  "-crf", "23",
-                  "-pix_fmt", "yuv420p",
-                  "-g", "50",
-                  "-c:a", "aac",
-                  "-b:a", "128k",
-                  "-ar", "44100",
-                  "-ac", "2",
-                  "-af", "apad",
-                  "-movflags", "+faststart",
-                  str(output)
-              ]
-
-              print(f"Preparing {number}/{len(media)}: {source.name}")
-              run(args)
-
-              entries.append("file '" + str(output) + "'")
-
-          playlist.write_text(
-              "\n".join(entries) + "\n",
-              encoding="utf-8"
-          )
-
-          print("All media segments prepared.")
-          print("Total files:", len(media))
-          PY
-
-          echo "Starting YouTube live stream..."
-
-          ffmpeg -hide_banner -loglevel warning \
-            -re \
-            -stream_loop -1 \
-            -f concat -safe 0 \
-            -i /tmp/sagar-playlist.txt \
-            -map 0:v:0 \
-            -map 0:a:0 \
-            -c copy \
-            -flvflags no_duration_filesize \
-            -f flv \
-            "rtmp://a.rtmp.youtube.com/live2/${YOUTUBE_KEY}"
+            ffmpeg -re -loop 1 -i "$IMG" $LOGO_INPUT $TICKER_INPUT -stream_loop -1 -f concat -safe 0 -i audio.txt -filter_complex "$FILTER_COMPLEX" -map "[v]" $AUDIO_MAP \
+              -c:v libx264 -tune stillimage -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
+              -c:a aac -b:a 128k -ar 44100 \
+              -shortest \
+              -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
+          else
+            echo "Folder khali hai!"
+            exit 1
+          fi
