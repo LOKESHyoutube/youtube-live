@@ -90,63 +90,69 @@ jobs:
 
           cd "$DAY"
 
-          MP4_COUNT=$(ls -1 *.mp4 2>/dev/null | wc -l)
-          MP3_COUNT=$(ls -1 *.mp3 2>/dev/null | wc -l)
+          # फ़ोल्डर में मौजूद सभी MP3 और MP4 फ़ाइलों को नाम के क्रम (Natural Sort) में निकालना
+          mapfile -t MEDIA_FILES < <(find . -maxdepth 1 -type f \( -iname "*.mp3" -o -iname "*.mp4" \) -printf "%f\n" | sort -V)
 
-          # 3D नेशनल (तिरंगा) ब्रॉडकास्ट पट्टी: ऊपर केसरिया 3D बेवेल + सफ़ेद लाइन + बीच में गहरा नेवी ब्लू 3D ग्लास + नीचे हरा 3D बेवेल
-          TICKER_BAR="drawbox=y=ih-66:h=4:color=#000000@0.45:t=fill,drawbox=y=ih-62:h=5:color=#ff9933@1.0:t=fill,drawbox=y=ih-62:h=2:color=#ffc266@0.85:t=fill,drawbox=y=ih-57:h=2:color=#ffffff@0.95:t=fill,drawbox=y=ih-55:h=48:color=#0a1d4e@0.95:t=fill,drawbox=y=ih-55:h=22:color=#204a9e@0.45:t=fill,drawbox=y=ih-15:h=8:color=#040c24@0.65:t=fill,drawbox=y=ih-7:h=5:color=#138808@1.0:t=fill,drawbox=y=ih-2:h=2:color=#0a4a04@1.0:t=fill"
+          if [ "${#MEDIA_FILES[@]}" -eq 0 ]; then
+            echo "Folder khali hai! Koi MP3 ya MP4 file nahi mili."
+            exit 1
+          fi
+
+          echo "Kul ${#MEDIA_FILES[@]} media files mili (kramwar):"
+          printf ' - %s\n' "${MEDIA_FILES[@]}"
+
+          # MP3 के लिए बैकग्राउंड इमेज तैयार करना
+          if [ -f "bg.jpg" ]; then
+            IMG="bg.jpg"
+          elif [ -f "bg.png" ]; then
+            IMG="bg.png"
+          else
+            ffmpeg -y -f lavfi -i color=c=#080c18:s=1280x720:d=1 -frames:v 1 bg_temp.jpg
+            IMG="bg_temp.jpg"
+          fi
+
+          # साफ़ और बोल्ड 3D तिरंगा पट्टी: ऊपर केसरिया (10px) + सफ़ेद लाइन + बीच में गहरा नेवी ब्लू 3D ग्लास + सफ़ेद लाइन + नीचे हरा (10px)
+          TICKER_BAR="drawbox=y=ih-78:h=4:color=#000000@0.50:t=fill,drawbox=y=ih-74:h=10:color=#ff9933@1.0:t=fill,drawbox=y=ih-74:h=3:color=#ffcc80@0.80:t=fill,drawbox=y=ih-64:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-61:h=48:color=#0a1d4e@0.95:t=fill,drawbox=y=ih-61:h=22:color=#204a9e@0.45:t=fill,drawbox=y=ih-21:h=8:color=#040c24@0.65:t=fill,drawbox=y=ih-13:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-10:h=10:color=#138808@1.0:t=fill,drawbox=y=ih-3:h=3:color=#084703@1.0:t=fill"
 
           TICKER_INPUT="-loop 1 -i /tmp/ticker_text.png"
 
-          # लोगो को संतुलित साइज़ (150px) और बिल्कुल शार्प/साफ़ (lanczos + unsharp) करके ऊपर बाईं तरफ़ सेट करने वाला फ़िल्टर + 3D स्क्रॉलिंग टेक्स्ट
+          # लोगो + 3D तिरंगा स्क्रॉलिंग फ़िल्टर
           if [ -f "$LOGO_PATH" ]; then
-            FILTER_COMPLEX="[1:v]scale=150:-1:flags=lanczos,unsharp=3:3:0.8:3:3:0.0[scaled_logo]; [0:v][scaled_logo]overlay=20:20+4*sin(t*2)[v_logo]; [v_logo]${TICKER_BAR}[v_bar]; [v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-55+(48-h)/2':eof_action=repeat[v]"
+            FILTER_COMPLEX="[1:v]scale=150:-1:flags=lanczos,unsharp=3:3:0.8:3:3:0.0[scaled_logo]; [0:v][scaled_logo]overlay=20:20+4*sin(t*2)[v_logo]; [v_logo]${TICKER_BAR}[v_bar]; [v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
             LOGO_INPUT="-i $LOGO_PATH"
           else
-            FILTER_COMPLEX="[0:v]${TICKER_BAR}[v_bar]; [v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-55+(48-h)/2':eof_action=repeat[v]"
+            FILTER_COMPLEX="[0:v]${TICKER_BAR}[v_bar]; [v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
             LOGO_INPUT=""
           fi
 
-          if [ "$MP4_COUNT" -gt 0 ]; then
-            echo "MP4 videos mil gaye. Stream shuru ho rahi hai..."
-            > list.txt
-            for f in *.mp4; do
-              echo "file '$f'" >> list.txt
+          # लगातार MP3 (असली म्यूज़िक वेव के साथ) और MP4 को क्रमवार चलाने वाला पाइपलाइन
+          (
+            while true; do
+              for f in "${MEDIA_FILES[@]}"; do
+                ext="${f##*.}"
+                ext_lower="${ext,,}"
+
+                if [ "$ext_lower" = "mp4" ]; then
+                  echo "Playing MP4: $f" >&2
+                  ffmpeg -nostdin -loglevel error -i "$f" \
+                    -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p" \
+                    -c:v libx264 -preset ultrafast -crf 22 -g 60 \
+                    -c:a aac -b:a 128k -ar 44100 -ac 2 \
+                    -f mpegts -
+                elif [ "$ext_lower" = "mp3" ]; then
+                  echo "Playing MP3 (with Real Wave): $f" >&2
+                  ffmpeg -nostdin -loglevel error -loop 1 -i "$IMG" -i "$f" \
+                    -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg]; [1:a]showwaves=s=1280x220:mode=cline:rate=30:scale=sqrt:colors=#ff9933|#ffffff,format=rgba[wave]; [bg][wave]overlay=x=0:y=(H-h)/2-25:shortest=1,format=yuv420p[vout]" \
+                    -map "[vout]" -map 1:a \
+                    -c:v libx264 -preset ultrafast -crf 22 -g 60 \
+                    -c:a aac -b:a 128k -ar 44100 -ac 2 \
+                    -shortest \
+                    -f mpegts -
+                fi
+              done
             done
-
-            ffmpeg -re -stream_loop -1 -f concat -safe 0 -i list.txt $LOGO_INPUT $TICKER_INPUT -filter_complex "$FILTER_COMPLEX" -map "[v]" -map 0:a \
-              -c:v libx264 -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
-              -c:a aac -b:a 128k -ar 44100 \
-              -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
-
-          elif [ "$MP3_COUNT" -gt 0 ]; then
-            echo "MP3 audio mil gaya. Stream shuru ho rahi hai..."
-            if [ -f "bg.jpg" ]; then
-              IMG="bg.jpg"
-            elif [ -f "bg.png" ]; then
-              IMG="bg.png"
-            else
-              ffmpeg -f lavfi -i color=c=black:s=1280x720:d=1 -frames:v 1 bg_temp.jpg
-              IMG="bg_temp.jpg"
-            fi
-
-            > audio.txt
-            for f in *.mp3; do
-              echo "file '$f'" >> audio.txt
-            done
-
-            if [ -f "$LOGO_PATH" ]; then
-              AUDIO_MAP="-map 3:a"
-            else
-              AUDIO_MAP="-map 2:a"
-            fi
-
-            ffmpeg -re -loop 1 -i "$IMG" $LOGO_INPUT $TICKER_INPUT -stream_loop -1 -f concat -safe 0 -i audio.txt -filter_complex "$FILTER_COMPLEX" -map "[v]" $AUDIO_MAP \
-              -c:v libx264 -tune stillimage -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
-              -c:a aac -b:a 128k -ar 44100 \
-              -shortest \
-              -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
-          else
-            echo "Folder khali hai!"
-            exit 1
-          fi
+          ) | ffmpeg -re -fflags +genpts -f mpegts -i pipe:0 $LOGO_INPUT $TICKER_INPUT \
+            -filter_complex "$FILTER_COMPLEX" -map "[v]" -map 0:a \
+            -c:v libx264 -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
+            -c:a aac -b:a 128k -ar 44100 -ac 2 \
+            -f flv "rtmp://a.rtmp.youtube.com/live2/$YOUTUBE_KEY"
