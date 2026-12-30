@@ -1,4 +1,4 @@
-Name: 24/7 YouTube Live Stream
+name: 24/7 YouTube Live Stream
 
 on:
   workflow_dispatch:
