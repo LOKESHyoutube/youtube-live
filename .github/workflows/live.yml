@@ -58,7 +58,7 @@ jobs:
             exit 1
           fi
 
-          LOGO_PATH="$GITHUB_WORKSPACE/logo.png"
+          LOGO_PATH="$GITHUB_WORKSPACE/Logo.gif"
 
           # Aapka poora shuddh Hindi message
           cat > /tmp/scroll.txt <<'EOF'
@@ -140,10 +140,10 @@ jobs:
           # 3D Tiranga Patti
           TICKER_BAR="drawbox=y=ih-78:h=4:color=#000000@0.50:t=fill,drawbox=y=ih-74:h=10:color=#ff9933@1.0:t=fill,drawbox=y=ih-74:h=3:color=#ffcc80@0.80:t=fill,drawbox=y=ih-64:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-61:h=48:color=#0a1d4e@0.95:t=fill,drawbox=y=ih-61:h=22:color=#204a9e@0.45:t=fill,drawbox=y=ih-21:h=8:color=#040c24@0.65:t=fill,drawbox=y=ih-13:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-10:h=10:color=#138808@1.0:t=fill,drawbox=y=ih-3:h=3:color=#084703@1.0:t=fill"
 
-          # Logo + 3D Tiranga Scrolling Filter (lightweight, bina lag ke)
+          # Animated GIF Logo + 3D Tiranga Scrolling Filter (lightweight, bina lag ke)
           if [ -f "$LOGO_PATH" ]; then
-            FILTER_COMPLEX="[1:v]scale=150:-1[scaled_logo];[0:v][scaled_logo]overlay=20:20[v_logo];[v_logo]${TICKER_BAR}[v_bar];[v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
-            LOGO_INPUT=(-i "$LOGO_PATH")
+            FILTER_COMPLEX="[1:v]scale=130:130,format=rgba,colorkey=0x000000:0.15:0.1[scaled_logo];[0:v][scaled_logo]overlay=20:20[v_logo];[v_logo]${TICKER_BAR}[v_bar];[v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
+            LOGO_INPUT=(-ignore_loop 0 -i "$LOGO_PATH")
           else
             FILTER_COMPLEX="[0:v]${TICKER_BAR}[v_bar];[v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
             LOGO_INPUT=()
