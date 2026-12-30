@@ -218,7 +218,7 @@ jobs:
                   echo "Playing MP3 (with Mix Golden Wave & Poster): $f" >&2
                   if [ -f "$GITHUB_WORKSPACE/mp3_bg.gif" ]; then
                     ffmpeg -nostdin -loglevel error -ignore_loop 0 -i "$GITHUB_WORKSPACE/mp3_bg.gif" -i "$f" \
-                      -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]asplit=2[a1][a2];[a1]showwaves=s=1280x260:mode=cline:rate=30:scale=sqrt:colors=#ff9933|#ffd700,format=rgba[w1];[a2]showwaves=s=1280x200:mode=line:rate=30:scale=sqrt:colors=#ffffff@0.85,format=rgba[w2];[bg][w1]overlay=x=0:y=340:shortest=1[bg_w1];[bg_w1][w2]overlay=x=0:y=370:shortest=1,format=yuv420p[vout]" \
+                      -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]asplit=2[a1][a2];[a1]showwaves=s=560x64:mode=cline:rate=30:scale=sqrt:colors=0xffc857@0.45|0xffe8a3@0.35,format=rgba[w1];[a2]showwaves=s=560x48:mode=line:rate=30:scale=sqrt:colors=0xffffff@0.40,format=rgba[w2];[bg][w1]overlay=x=360:y=588:shortest=1[bg_w1];[bg_w1][w2]overlay=x=360:y=596:shortest=1,format=yuv420p[vout]" \
                       -map "[vout]" -map 1:a:0 \
                       -c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -g 60 \
                       -c:a aac -b:a 128k -ar 44100 -ac 2 \
