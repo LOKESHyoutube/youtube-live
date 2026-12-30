@@ -114,15 +114,27 @@ jobs:
           # साफ़ और बोल्ड 3D तिरंगा पट्टी: ऊपर केसरिया (10px) + सफ़ेद लाइन + बीच में गहरा नेवी ब्लू 3D ग्लास + सफ़ेद लाइन + नीचे हरा (10px)
           TICKER_BAR="drawbox=y=ih-78:h=4:color=#000000@0.50:t=fill,drawbox=y=ih-74:h=10:color=#ff9933@1.0:t=fill,drawbox=y=ih-74:h=3:color=#ffcc80@0.80:t=fill,drawbox=y=ih-64:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-61:h=48:color=#0a1d4e@0.95:t=fill,drawbox=y=ih-61:h=22:color=#204a9e@0.45:t=fill,drawbox=y=ih-21:h=8:color=#040c24@0.65:t=fill,drawbox=y=ih-13:h=3:color=#ffffff@1.0:t=fill,drawbox=y=ih-10:h=10:color=#138808@1.0:t=fill,drawbox=y=ih-3:h=3:color=#084703@1.0:t=fill"
 
-          TICKER_INPUT="-loop 1 -i /tmp/ticker_text.png"
+          TICKER_INPUT=(-loop 1 -i /tmp/ticker_text.png)
 
-          # लोगो + 3D तिरंगा स्क्रॉलिंग फ़िल्टर
+          # लोगो + 3D तिरंगा स्क्रॉलिंग फ़िल्टर (असली फ़ॉर्मेट के हिसाब से सुरक्षित लोड)
           if [ -f "$LOGO_PATH" ]; then
-            FILTER_COMPLEX="[1:v]scale=150:-1:flags=lanczos,unsharp=3:3:0.8:3:3:0.0[scaled_logo]; [0:v][scaled_logo]overlay=20:20+4*sin(t*2)[v_logo]; [v_logo]${TICKER_BAR}[v_bar]; [v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
-            LOGO_INPUT="-ignore_loop 0 -i $LOGO_PATH"
+            LOGO_FMT=$(ffprobe -v error -show_entries format=format_name -of default=noprint_wrappers=1:nokey=1 "$LOGO_PATH" 2>/dev/null || echo "")
+            echo "Logo file mili: $LOGO_PATH (format: $LOGO_FMT)"
+            if [ "$LOGO_FMT" = "gif" ]; then
+              LOGO_INPUT=(-ignore_loop 0 -i "$LOGO_PATH")
+              FILTER_COMPLEX="[1:v]scale=150:-1:flags=lanczos,format=rgba[scaled_logo]; [0:v][scaled_logo]overlay=20:20+4*sin(t*2):eof_action=repeat[v_logo]; [v_logo]${TICKER_BAR}[v_bar]; [v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
+            elif [[ "$LOGO_FMT" == *"pipe"* || "$LOGO_FMT" == "image2" ]]; then
+              LOGO_INPUT=(-i "$LOGO_PATH")
+              FILTER_COMPLEX="[1:v]scale=150:-1:flags=lanczos,format=rgba[scaled_logo]; [0:v][scaled_logo]overlay=20:20+4*sin(t*2):eof_action=repeat[v_logo]; [v_logo]${TICKER_BAR}[v_bar]; [v_bar][2:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
+            else
+              echo "Logo format supported nahi hai ($LOGO_FMT), bina logo ke stream chalegi."
+              LOGO_INPUT=()
+              FILTER_COMPLEX="[0:v]${TICKER_BAR}[v_bar]; [v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
+            fi
           else
+            echo "Logo file nahi mili: $LOGO_PATH"
+            LOGO_INPUT=()
             FILTER_COMPLEX="[0:v]${TICKER_BAR}[v_bar]; [v_bar][1:v]overlay=x='W-mod(t*85,W+w)':y='H-61+(48-h)/2':eof_action=repeat[v]"
-            LOGO_INPUT=""
           fi
 
           # लगातार MP3 (असली म्यूज़िक वेव के साथ) और MP4 को क्रमवार चलाने वाला पाइपलाइन
@@ -151,7 +163,7 @@ jobs:
                 fi
               done
             done
-          ) | ffmpeg -re -fflags +genpts -f mpegts -i pipe:0 $LOGO_INPUT $TICKER_INPUT \
+          ) | ffmpeg -re -fflags +genpts -f mpegts -i pipe:0 "${LOGO_INPUT[@]}" "${TICKER_INPUT[@]}" \
             -filter_complex "$FILTER_COMPLEX" -map "[v]" -map 0:a \
             -c:v libx264 -preset veryfast -b:v 2000k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
             -c:a aac -b:a 128k -ar 44100 -ac 2 \
