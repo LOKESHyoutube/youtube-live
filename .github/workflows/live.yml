@@ -198,8 +198,6 @@ jobs:
             LOGO_INPUT=()
           fi
 
-          MP3_ROTATE_FC='[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]asplit=5[a1][a2][a3][a4][a5];[a1]showfreqs=s=640x75:mode=bar:fscale=log:ascale=cbrt:colors=0xff9933|0xffd700,format=rgba,colorkey=0x000000:0.12:0.1[w1];[a2]showwaves=s=800x70:mode=cline:rate=30:scale=sqrt:colors=0xff9900@0.85|0xffd700@0.90,format=rgba[w2];[a3]showwaves=s=720x70:mode=point:rate=30:scale=sqrt:colors=0xffd700|0xffffff,format=rgba[w3];[a4]showwaves=s=760x70:mode=p2p:rate=30:scale=sqrt:colors=0xffd700@0.90|0xffffff@0.75,format=rgba[w4];[a5]showwaves=s=960x56:mode=line:rate=30:scale=log:colors=0xffe066@0.95,format=rgba[w5];[bg][w1]overlay=x=320:y=565:enable=between(mod(t\,100)\,0\,20)[b1];[b1][w2]overlay=x=240:y=572:enable=between(mod(t\,100)\,20\,40)[b2];[b2][w3]overlay=x=280:y=570:enable=between(mod(t\,100)\,40\,60)[b3];[b3][w4]overlay=x=260:y=570:enable=between(mod(t\,100)\,60\,80)[b4];[b4][w5]overlay=x=160:y=582:enable=gte(mod(t\,100)\,80):shortest=1,format=yuv420p[vout]'
-
           (
             while true; do
               for f in "${MEDIA_FILES[@]}"; do
@@ -217,10 +215,10 @@ jobs:
                     -f mpegts - || true
 
                 elif [ "$ext_lower" = "mp3" ]; then
-                  echo "Playing MP3 (with 5 Rotating Wave Styles & Poster): $f" >&2
+                  echo "Playing MP3 (with Golden Wave & Poster): $f" >&2
                   if [ -f "$GITHUB_WORKSPACE/mp3_bg.gif" ]; then
                     ffmpeg -nostdin -loglevel error -ignore_loop 0 -i "$GITHUB_WORKSPACE/mp3_bg.gif" -i "$f" \
-                      -filter_complex "$MP3_ROTATE_FC" \
+                      -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]showwaves=s=960x68:mode=cline:rate=30:scale=sqrt:colors=0xffd700@0.95|0xffe57f@0.85,format=rgba[wave];[bg][wave]overlay=x=160:y=574:shortest=1,format=yuv420p[vout]" \
                       -map "[vout]" -map 1:a:0 \
                       -c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -g 60 \
                       -c:a aac -b:a 128k -ar 44100 -ac 2 \
@@ -228,7 +226,7 @@ jobs:
                       -f mpegts - || true
                   else
                     ffmpeg -nostdin -loglevel error -loop 1 -framerate 30 -i "$IMG" -i "$f" -loop 1 -framerate 30 -i /tmp/mp3_header.png \
-                      -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]asplit=2[a1][a2];[a1]showwaves=s=1280x260:mode=cline:rate=30:scale=sqrt:colors=#ff9933|#ffd700,format=rgba[w1];[a2]showwaves=s=1280x200:mode=line:rate=30:scale=sqrt:colors=#ffffff@0.85,format=rgba[w2];[bg][2:v]overlay=x=0:y=45:shortest=1[bg_hdr];[bg_hdr][w1]overlay=x=0:y=340:shortest=1[bg_w1];[bg_w1][w2]overlay=x=0:y=370:shortest=1,format=yuv420p[vout]" \
+                      -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30[bg];[1:a]showwaves=s=960x68:mode=cline:rate=30:scale=sqrt:colors=0xffd700@0.95|0xffe57f@0.85,format=rgba[wave];[bg][2:v]overlay=x=0:y=45:shortest=1[bg_hdr];[bg_hdr][wave]overlay=x=160:y=574:shortest=1,format=yuv420p[vout]" \
                       -map "[vout]" -map 1:a:0 \
                       -c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -g 60 \
                       -c:a aac -b:a 128k -ar 44100 -ac 2 \
